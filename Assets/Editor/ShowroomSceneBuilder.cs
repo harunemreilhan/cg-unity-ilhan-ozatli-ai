@@ -540,19 +540,19 @@ namespace Showroom.EditorTools
             // 24x24 Polished Veined Marble Floor
             CreateBox("MarbleFloor", arch.transform, new Vector3(0, -0.1f, 0), new Vector3(24f, 0.2f, 24f), mats["MarbleFloor"]);
 
-            // Dark Coffered Ceiling
-            CreateBox("Ceiling", arch.transform, new Vector3(0, 5.6f, 0), new Vector3(24f, 0.25f, 24f), mats["DarkMetal"]);
+            // Dark Coffered Ceiling (Grand 6.8m gallery height)
+            CreateBox("Ceiling", arch.transform, new Vector3(0, 6.8f, 0), new Vector3(24f, 0.25f, 24f), mats["DarkMetal"]);
 
             // Back Feature Wall (-Z = -12)
-            CreateBox("Wall_Back", arch.transform, new Vector3(0, 2.8f, -12f), new Vector3(24f, 5.6f, 0.35f), mats["WallPanel"]);
+            CreateBox("Wall_Back", arch.transform, new Vector3(0, 3.4f, -12f), new Vector3(24f, 6.8f, 0.35f), mats["WallPanel"]);
             // Left & Right Architectural Walls
-            CreateBox("Wall_Left", arch.transform, new Vector3(-12f, 2.8f, 0), new Vector3(0.35f, 5.6f, 24f), mats["WallPanel"]);
-            CreateBox("Wall_Right", arch.transform, new Vector3(12f, 2.8f, 0), new Vector3(0.35f, 5.6f, 24f), mats["WallPanel"]);
+            CreateBox("Wall_Left", arch.transform, new Vector3(-12f, 3.4f, 0), new Vector3(0.35f, 6.8f, 24f), mats["WallPanel"]);
+            CreateBox("Wall_Right", arch.transform, new Vector3(12f, 3.4f, 0), new Vector3(0.35f, 6.8f, 24f), mats["WallPanel"]);
 
             // Front Storefront Glass Facade (+Z = +12) with 4.6m central entrance opening
-            CreateBox("FrontWall_Left", arch.transform, new Vector3(-7.15f, 2.8f, 12f), new Vector3(9.7f, 5.6f, 0.16f), mats["Glass"]);
-            CreateBox("FrontWall_Right", arch.transform, new Vector3(7.15f, 2.8f, 12f), new Vector3(9.7f, 5.6f, 0.16f), mats["Glass"]);
-            CreateBox("FrontHeader", arch.transform, new Vector3(0f, 4.7f, 12f), new Vector3(24f, 1.8f, 0.30f), mats["DarkMetal"]);
+            CreateBox("FrontWall_Left", arch.transform, new Vector3(-7.15f, 3.4f, 12f), new Vector3(9.7f, 6.8f, 0.16f), mats["Glass"]);
+            CreateBox("FrontWall_Right", arch.transform, new Vector3(7.15f, 3.4f, 12f), new Vector3(9.7f, 6.8f, 0.16f), mats["Glass"]);
+            CreateBox("FrontHeader", arch.transform, new Vector3(0f, 5.3f, 12f), new Vector3(24f, 3.0f, 0.30f), mats["DarkMetal"]);
 
             // Automatic Sliding Glass Entrance Doors + Non-linear Keyframe Animation + Trigger Zone
             GameObject doorSystem = new GameObject("AutomaticGlassDoors");
@@ -587,13 +587,13 @@ namespace Showroom.EditorTools
             // 6 Sleek Architectural Columns with Warm LED Accent Strips
             Vector3[] colPositions =
             {
-                new Vector3(-9.2f, 2.8f, -7.5f), new Vector3(9.2f, 2.8f, -7.5f),
-                new Vector3(-9.2f, 2.8f,  0.0f), new Vector3(9.2f, 2.8f,  0.0f),
-                new Vector3(-9.2f, 2.8f,  7.5f), new Vector3(9.2f, 2.8f,  7.5f)
+                new Vector3(-9.2f, 3.4f, -7.5f), new Vector3(9.2f, 3.4f, -7.5f),
+                new Vector3(-9.2f, 3.4f,  0.0f), new Vector3(9.2f, 3.4f,  0.0f),
+                new Vector3(-9.2f, 3.4f,  7.5f), new Vector3(9.2f, 3.4f,  7.5f)
             };
             for (int i = 0; i < colPositions.Length; i++)
             {
-                GameObject col = CreateBox($"Column_{i + 1}", arch.transform, colPositions[i], new Vector3(0.65f, 5.6f, 0.65f), mats["DarkMetal"]);
+                GameObject col = CreateBox($"Column_{i + 1}", arch.transform, colPositions[i], new Vector3(0.65f, 6.8f, 0.65f), mats["DarkMetal"]);
                 CreateBox("LED_Accent", col.transform, new Vector3(colPositions[i].x < 0 ? 0.52f : -0.52f, 0f, 0f), new Vector3(0.08f, 0.96f, 0.14f), mats["LED_Warm"]);
             }
 
@@ -660,7 +660,7 @@ namespace Showroom.EditorTools
         private static void BuildProceduralCeilingHalo(Dictionary<string, Material> mats)
         {
             GameObject haloObj = new GameObject("Procedural_BezierCeilingLEDHalo");
-            haloObj.transform.position = new Vector3(0f, 4.75f, 0f);
+            haloObj.transform.position = new Vector3(0f, 5.45f, 0f);
 
             BezierCurve curve = haloObj.AddComponent<BezierCurve>();
             curve.closedLoop = true;
@@ -728,23 +728,26 @@ namespace Showroom.EditorTools
             glowRing.transform.localScale = new Vector3(5.78f, 0.025f, 5.78f);
             glowRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Cyan"];
 
-            // Floating Hovering & Scaling Accent Ring (Time.deltaTime translation + rotation + scale)
-            GameObject floatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            floatRing.name = "FloatingSpecHalo";
+            // Floating Hovering & Scaling Spec Emblem (Time.deltaTime translation + rotation + scale)
+            GameObject floatRing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floatRing.name = "FloatingSpecEmblem";
             floatRing.transform.SetParent(turntableObj.transform, false);
-            floatRing.transform.localPosition = new Vector3(0f, 3.55f, 0f);
-            floatRing.transform.localScale = new Vector3(2.8f, 0.018f, 2.8f);
-            floatRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Crimson"];
+            floatRing.transform.localPosition = new Vector3(0f, 1.85f, 2.65f);
+            floatRing.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+            floatRing.transform.localScale = new Vector3(0.24f, 0.24f, 0.24f);
+            floatRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Cyan"];
             UnityEngine.Object.DestroyImmediate(floatRing.GetComponent<Collider>());
             ttCtrl.floatingRing = floatRing.transform;
 
-            // Instantiate Custom Blender ApexGT_SportsCar.fbx
+            // Instantiate Custom Blender ApexGT_SportsCar.fbx and unpack so custom HLSL/PBR overrides & colliders persist cleanly
             GameObject carPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/ApexGT_SportsCar.fbx");
             GameObject carInstance = (GameObject)PrefabUtility.InstantiatePrefab(carPrefab);
+            PrefabUtility.UnpackPrefabInstance(carInstance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             carInstance.name = "ApexGT_SportsCar";
             carInstance.transform.SetParent(turntableObj.transform, false);
             carInstance.transform.localPosition = new Vector3(0f, 0.18f, 0f);
-            carInstance.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+            // Align Blender (+Z up, +Y forward) cleanly onto Unity (+Y up, +Z forward) facing 3/4 toward visitor
+            carInstance.transform.localRotation = Quaternion.Euler(-90f, 145f, 0f);
 
             CarShowcaseController showcase = carInstance.AddComponent<CarShowcaseController>();
             showcase.carPaintMaterial = mats["CarPaint"];
@@ -835,14 +838,14 @@ namespace Showroom.EditorTools
                 }
             }
 
-            // Add 2 Real-Time Headlight SpotLights attached to Car
+            // Add 2 Real-Time Headlight SpotLights attached to Car (in Blender-local +Y forward, +Z up space)
             var spotList = new List<Light>();
             foreach (float sx in new[] { -0.66f, 0.66f })
             {
                 GameObject hl = new GameObject(sx < 0 ? "HeadlightSpot_L" : "HeadlightSpot_R");
                 hl.transform.SetParent(carInstance.transform, false);
-                hl.transform.localPosition = new Vector3(sx, 0.56f, 2.25f);
-                hl.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+                hl.transform.localPosition = new Vector3(sx, 2.25f, 0.56f);
+                hl.transform.localRotation = Quaternion.Euler(-82f, 0f, 0f);
                 Light l = hl.AddComponent<Light>();
                 l.type = LightType.Spot;
                 l.color = new Color(0.92f, 0.97f, 1f);

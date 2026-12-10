@@ -49,11 +49,11 @@ namespace Showroom.Transformations
                 transform.Rotate(Vector3.up, rotationSpeed * dt, Space.Self);
             }
 
-            // 2. Steer front WheelHubs smoothly with Quaternion.Slerp (local space)
+            // 2. Steer front WheelHubs smoothly with Quaternion.Slerp (local Z-up space of car)
             if (frontWheelHubs != null)
             {
                 float steerAngle = Mathf.Sin(_elapsed * 0.65f) * 18f;
-                Quaternion targetSteer = Quaternion.Euler(0f, steerAngle, 0f);
+                Quaternion targetSteer = Quaternion.Euler(0f, 0f, steerAngle);
                 foreach (var hub in frontWheelHubs)
                 {
                     if (hub != null)

@@ -179,7 +179,7 @@ namespace Showroom.CameraSystem
             if (kb.dKey.isPressed) _railT += 0.12f * Time.deltaTime;
 
             float angle = _railT * Mathf.PI * 2f;
-            Vector3 offset = new Vector3(Mathf.Sin(angle) * 7.2f, 5.4f, Mathf.Cos(angle) * 7.2f);
+            Vector3 offset = new Vector3(Mathf.Sin(angle) * 6.8f, 3.8f, Mathf.Cos(angle) * 6.8f);
             Vector3 desiredPos = carFocusTarget.position + offset;
             transform.position = Vector3.Lerp(transform.position, desiredPos, Time.deltaTime * 5f);
 
