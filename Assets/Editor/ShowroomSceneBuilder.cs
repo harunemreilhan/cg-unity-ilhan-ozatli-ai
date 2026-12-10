@@ -1002,7 +1002,7 @@ namespace Showroom.EditorTools
             var fem = fogPS.emission;
             fem.rateOverTime = 22f;
             var fsh = fogPS.shape;
-            fsh.shapeType = ParticleSystemShapeType.Cylinder;
+            fsh.shapeType = ParticleSystemShapeType.ConeVolume;
             fsh.radius = 4.2f;
             fsh.length = 2.4f;
             fogObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = mats["LED_Cyan"];
