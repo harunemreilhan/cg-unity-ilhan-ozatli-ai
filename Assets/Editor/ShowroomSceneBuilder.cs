@@ -1,0 +1,1193 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.Animations;
+using UnityEditor.Build.Reporting;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using Showroom.Transformations;
+using Showroom.Modeling;
+using Showroom.Textures;
+using Showroom.CameraSystem;
+using Showroom.Interaction;
+using Showroom.AnimationSystem;
+using Showroom.PhysicsSim;
+using Showroom.UI;
+
+namespace Showroom.EditorTools
+{
+    public static class ShowroomSceneBuilder
+    {
+        private const string ScenePath = "Assets/Scenes/CarShowroom.unity";
+
+        [MenuItem("Showroom/1. Build Complete Showroom Scene")]
+        public static void BuildCompleteScene()
+        {
+            Debug.Log("[ShowroomBuilder] Starting full scene & asset setup...");
+            EnsureFolders();
+            ConfigureProjectAndURP();
+            ConfigureTextureAndModelImporters();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            var mats = CreateMaterials();
+            var anims = CreateKeyframeAnimations();
+            var guideController = CreateGuideAnimatorController();
+
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // Skybox & Ambient Lighting
+            RenderSettings.skybox = mats["Skybox"];
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.22f, 0.28f, 0.38f);
+            RenderSettings.ambientEquatorColor = new Color(0.14f, 0.16f, 0.21f);
+            RenderSettings.ambientGroundColor = new Color(0.06f, 0.07f, 0.09f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.05f, 0.07f, 0.11f);
+            RenderSettings.fogDensity = 0.012f;
+
+            // Audio Clips
+            AudioClip ambientClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Showroom_AmbientLounge.wav");
+            AudioClip doorClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX_DoorWhoosh.wav");
+            AudioClip clickClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX_ClickUI.wav");
+            AudioClip switchClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX_HeadlightSwitch.wav");
+            AudioClip impactClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX_PhysicsImpact.wav");
+
+            // Root Audio Manager
+            GameObject audioRoot = new GameObject("ShowroomAudio");
+            AudioSource ambientSrc = audioRoot.AddComponent<AudioSource>();
+            ambientSrc.clip = ambientClip;
+            ambientSrc.loop = true;
+            ambientSrc.volume = 0.32f;
+            ambientSrc.playOnAwake = true;
+            ambientSrc.spatialBlend = 0f;
+
+            GameObject sfxObj = new GameObject("SFXSource");
+            sfxObj.transform.SetParent(audioRoot.transform);
+            AudioSource sfxSrc = sfxObj.AddComponent<AudioSource>();
+            sfxSrc.playOnAwake = false;
+            sfxSrc.spatialBlend = 0f;
+
+            // 1. Showroom Architecture (Marble floor, ribbed walls, columns, glass storefront, digital LED wall, silk banners)
+            BuildArchitecture(mats, anims, sfxSrc, doorClip);
+
+            // 2. Procedural Curved LED Ceiling Halo Tube along De Casteljau BezierCurve
+            BuildProceduralCeilingHalo(mats);
+
+            // 3. Central Turntable + Custom Blender Apex GT Sports Car + Interactive Car Controller
+            var carResult = BuildTurntableAndCar(mats, anims, sfxSrc, doorClip, switchClip, clickClip);
+
+            // 4. Rigged Showroom Guide Character + Animator Blend Tree (Idle -> Walk -> Run)
+            BuildShowroomGuide(guideController);
+
+            // 5. Reception Desk + Bonus [B] Render Texture Security Camera Monitor
+            BuildReceptionAndSecurityCam(mats);
+
+            // 6. Interactive Physics Zone (Rigidbodies + OnCollisionEnter + Impact Sparks) + Stage Fog Particles
+            BuildPhysicsAndParticles(mats, sfxSrc, impactClip);
+
+            // 7. Lighting (Directional + Point + Spot), Light Probes, Reflection Probe, Post-Processing Volume
+            var lightResult = BuildLightingAndPostProcessing();
+
+            // 8. Bezier Cinematic Camera Rail + Main Camera + RaycastInteractor + UI Manager
+            BuildCameraAndUI(carResult.carRoot, carResult.showcaseCtrl, lightResult.dirLight, lightResult.postVol, ambientSrc);
+
+            // Save Scene & Register in EditorBuildSettings
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+
+            // Bake Reflection Probe & Lightmaps quickly if supported, or save cleanly
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[ShowroomBuilder] Scene saved successfully to " + ScenePath);
+        }
+
+        [MenuItem("Showroom/2. Build WebGL (GitHub Pages docs/)")]
+        public static void BuildWebGL()
+        {
+            string outDir = Path.GetFullPath("docs");
+            if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
+            Directory.CreateDirectory(outDir);
+
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.memorySize = 512;
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+
+            BuildPlayerOptions opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = outDir,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception("WebGL build failed: " + report.summary.result);
+            }
+            Debug.Log($"[ShowroomBuilder] WebGL build succeeded in {report.summary.totalTime.TotalSeconds:F1}s -> {outDir}");
+        }
+
+        [MenuItem("Showroom/3. Build macOS Desktop App")]
+        public static void BuildMacOS()
+        {
+            string outDir = Path.GetFullPath("Builds/macOS");
+            Directory.CreateDirectory(outDir);
+            string appPath = Path.Combine(outDir, "ApexGT_Showroom_AI.app");
+
+            BuildPlayerOptions opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = appPath,
+                target = BuildTarget.StandaloneOSX,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception("macOS build failed: " + report.summary.result);
+            }
+            Debug.Log($"[ShowroomBuilder] macOS build succeeded in {report.summary.totalTime.TotalSeconds:F1}s -> {appPath}");
+        }
+
+        private static void EnsureFolders()
+        {
+            string[] dirs =
+            {
+                "Assets/Scenes",
+                "Assets/Materials",
+                "Assets/Settings",
+                "Assets/Animations",
+                "Assets/Textures",
+                "Assets/Models/Car",
+                "Assets/Models/Character"
+            };
+            foreach (string d in dirs)
+            {
+                if (!Directory.Exists(d)) Directory.CreateDirectory(d);
+            }
+        }
+
+        private static void ConfigureProjectAndURP()
+        {
+            PlayerSettings.productName = "Apex GT Interactive 3D Car Showroom (AI)";
+            PlayerSettings.companyName = "IBU Computer Graphics";
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            EditorSettings.serializationMode = SerializationMode.ForceText;
+
+            // Create URP Asset + Renderer Data
+            string urpPath = "Assets/Settings/ShowroomURPAsset.asset";
+            UniversalRenderPipelineAsset urpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(urpPath);
+            if (urpAsset == null)
+            {
+                var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(rendererData, "Assets/Settings/ShowroomURPRenderer.asset");
+
+                urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
+                urpAsset.shadowDistance = 36f;
+                urpAsset.shadowCascadeCount = 2;
+                urpAsset.msaaSampleCount = 4;
+                urpAsset.supportsHDR = true;
+                AssetDatabase.CreateAsset(urpAsset, urpPath);
+            }
+
+            GraphicsSettings.defaultRenderPipeline = urpAsset;
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = urpAsset;
+            }
+            QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void ConfigureTextureAndModelImporters()
+        {
+            // Configure Normal Maps and PBR filtering/mipmaps
+            string[] allGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures" });
+            foreach (string guid in allGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                bool changed = false;
+                if (path.Contains("_Normal"))
+                {
+                    if (ti.textureType != TextureImporterType.NormalMap)
+                    {
+                        ti.textureType = TextureImporterType.NormalMap;
+                        changed = true;
+                    }
+                }
+                else if (path.Contains("Skybox_ShowroomPanorama"))
+                {
+                    ti.mipmapEnabled = false;
+                    ti.wrapMode = TextureWrapMode.Clamp;
+                    ti.filterMode = FilterMode.Bilinear;
+                    ti.maxTextureSize = 2048;
+                    changed = true;
+                }
+                else
+                {
+                    ti.mipmapEnabled = true;
+                    ti.filterMode = FilterMode.Trilinear;
+                    ti.anisoLevel = 8;
+                    changed = true;
+                }
+
+                if (changed) ti.SaveAndReimport();
+            }
+
+            // Configure ShowroomGuide.fbx animation clips to loop cleanly
+            ModelImporter guideImp = AssetImporter.GetAtPath("Assets/Models/Character/ShowroomGuide.fbx") as ModelImporter;
+            if (guideImp != null)
+            {
+                guideImp.animationType = ModelImporterAnimationType.Generic;
+                guideImp.importAnimation = true;
+                ModelImporterClipAnimation[] clips = guideImp.defaultClipAnimations;
+                if (clips != null && clips.Length > 0)
+                {
+                    for (int i = 0; i < clips.Length; i++)
+                    {
+                        clips[i].loopTime = true;
+                        clips[i].loopPose = true;
+                    }
+                    guideImp.clipAnimations = clips;
+                }
+                guideImp.SaveAndReimport();
+            }
+
+            // Configure Car FBX normals & tangents
+            ModelImporter carImp = AssetImporter.GetAtPath("Assets/Models/Car/ApexGT_SportsCar.fbx") as ModelImporter;
+            if (carImp != null)
+            {
+                carImp.importNormals = ModelImporterNormals.Import;
+                carImp.importTangents = ModelImporterTangents.CalculateMikk;
+                carImp.generateSecondaryUV = true;
+                carImp.SaveAndReimport();
+            }
+        }
+
+        private static Dictionary<string, Material> CreateMaterials()
+        {
+            var dict = new Dictionary<string, Material>();
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            Shader urpUnlit = Shader.Find("Universal Render Pipeline/Unlit");
+
+            Material SaveMat(string key, Material m)
+            {
+                string path = $"Assets/Materials/Mat_{key}.mat";
+                Material existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (existing != null)
+                {
+                    EditorUtility.CopySerialized(m, existing);
+                    dict[key] = existing;
+                    return existing;
+                }
+                AssetDatabase.CreateAsset(m, path);
+                dict[key] = m;
+                return m;
+            }
+
+            // 1. Custom HLSL Car Paint Shader
+            Shader carShader = Shader.Find("Showroom/CarPaint_LambertBlinnPhongFresnel");
+            Material carPaint = new Material(carShader != null ? carShader : urpLit);
+            carPaint.SetColor("_BaseColor", new Color(0.78f, 0.06f, 0.10f));
+            carPaint.SetColor("_SpecColor", new Color(1f, 0.98f, 0.96f));
+            carPaint.SetColor("_FresnelColor", new Color(1f, 0.55f, 0.48f));
+            carPaint.SetFloat("_Shininess", 112f);
+            carPaint.SetFloat("_SpecStrength", 1.45f);
+            carPaint.SetFloat("_FresnelPower", 3.0f);
+            carPaint.SetFloat("_FresnelStrength", 0.85f);
+            carPaint.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/CarPaint_Normal.png"));
+            carPaint.SetFloat("_BumpScale", 0.30f);
+            SaveMat("CarPaint", carPaint);
+
+            // 2. Custom HLSL Hologram/Dissolve Shader
+            Shader holoShader = Shader.Find("Showroom/HologramDissolve");
+            Material holoMat = new Material(holoShader != null ? holoShader : urpUnlit);
+            holoMat.SetColor("_HoloColor", new Color(0.06f, 0.86f, 1f, 1f));
+            holoMat.SetColor("_EdgeColor", new Color(1f, 0.38f, 0.08f, 1f));
+            holoMat.SetFloat("_DissolveAmount", 0f);
+            SaveMat("Hologram", holoMat);
+
+            // 3. Bonus Custom GPU Vertex-Displacement Silk Banner Shader
+            Shader bannerShader = Shader.Find("Showroom/VertexWaveBanner");
+            Material bannerMat = new Material(bannerShader != null ? bannerShader : urpLit);
+            SaveMat("VertexBanner", bannerMat);
+
+            // 4. PBR Marble Floor (Albedo + Normal + MetallicSmoothness + AO + Deliberate Tiling)
+            Material marble = new Material(urpLit);
+            marble.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Albedo.png"));
+            marble.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Normal.png"));
+            marble.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_MetallicSmoothness.png"));
+            marble.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_AO.png"));
+            marble.EnableKeyword("_NORMALMAP");
+            marble.EnableKeyword("_METALLICSPECGLOSSMAP");
+            marble.SetFloat("_Smoothness", 0.88f);
+            marble.SetFloat("_BumpScale", 0.65f);
+            marble.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
+            SaveMat("MarbleFloor", marble);
+
+            // 5. PBR Carbon Fiber Aero
+            Material carbon = new Material(urpLit);
+            carbon.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Carbon/Carbon_Albedo.png"));
+            carbon.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Carbon/Carbon_Normal.png"));
+            carbon.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Carbon/Carbon_MetallicSmoothness.png"));
+            carbon.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Carbon/Carbon_AO.png"));
+            carbon.EnableKeyword("_NORMALMAP");
+            carbon.EnableKeyword("_METALLICSPECGLOSSMAP");
+            carbon.SetTextureScale("_BaseMap", new Vector2(8f, 8f));
+            SaveMat("CarbonAero", carbon);
+
+            // 6. PBR Ribbed Architectural Wall Panels
+            Material wall = new Material(urpLit);
+            wall.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Albedo.png"));
+            wall.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Normal.png"));
+            wall.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_MetallicSmoothness.png"));
+            wall.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_AO.png"));
+            wall.EnableKeyword("_NORMALMAP");
+            wall.EnableKeyword("_METALLICSPECGLOSSMAP");
+            wall.SetTextureScale("_BaseMap", new Vector2(5f, 2f));
+            SaveMat("WallPanel", wall);
+
+            // 7. Dark Architectural Metal / Ceiling / Trim
+            Material darkMetal = new Material(urpLit);
+            darkMetal.SetColor("_BaseColor", new Color(0.09f, 0.10f, 0.13f));
+            darkMetal.SetFloat("_Metallic", 0.78f);
+            darkMetal.SetFloat("_Smoothness", 0.62f);
+            SaveMat("DarkMetal", darkMetal);
+
+            // 8. Brushed Alloy Rim / Chrome
+            Material alloy = new Material(urpLit);
+            alloy.SetColor("_BaseColor", new Color(0.80f, 0.83f, 0.88f));
+            alloy.SetFloat("_Metallic", 0.95f);
+            alloy.SetFloat("_Smoothness", 0.85f);
+            SaveMat("AlloyRim", alloy);
+
+            // 9. Tire Rubber & Interior Leather
+            Material tire = new Material(urpLit);
+            tire.SetColor("_BaseColor", new Color(0.06f, 0.06f, 0.065f));
+            tire.SetFloat("_Metallic", 0.0f);
+            tire.SetFloat("_Smoothness", 0.18f);
+            SaveMat("TireRubber", tire);
+
+            // 10. Transparent Tinted Glass (Car Windows & Automatic Glass Doors)
+            Material glass = new Material(urpLit);
+            glass.SetFloat("_Surface", 1f); // Transparent
+            glass.SetFloat("_Blend", 0f);
+            glass.SetOverrideTag("RenderType", "Transparent");
+            glass.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            glass.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+            glass.SetInt("_ZWrite", 0);
+            glass.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            glass.renderQueue = (int)RenderQueue.Transparent;
+            glass.SetColor("_BaseColor", new Color(0.08f, 0.16f, 0.24f, 0.36f));
+            glass.SetFloat("_Metallic", 0.15f);
+            glass.SetFloat("_Smoothness", 0.95f);
+            SaveMat("Glass", glass);
+
+            // 11. Emissive Materials (Headlights, Taillights, LED Cyan, LED Warm)
+            Material MakeEmissive(string key, Color baseCol, Color emitCol, float intensity)
+            {
+                Material m = new Material(urpLit);
+                m.SetColor("_BaseColor", baseCol);
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", emitCol * intensity);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                return SaveMat(key, m);
+            }
+            MakeEmissive("HeadlightOn", Color.white, new Color(0.92f, 0.97f, 1f), 4.2f);
+            Material hlOff = new Material(urpLit);
+            hlOff.SetColor("_BaseColor", new Color(0.22f, 0.24f, 0.28f));
+            hlOff.SetFloat("_Smoothness", 0.85f);
+            SaveMat("HeadlightOff", hlOff);
+
+            MakeEmissive("Taillight", new Color(0.9f, 0.05f, 0.06f), new Color(1f, 0.08f, 0.08f), 3.6f);
+            MakeEmissive("LED_Cyan", new Color(0.1f, 0.85f, 1f), new Color(0.1f, 0.85f, 1f), 2.8f);
+            MakeEmissive("LED_Warm", new Color(1f, 0.92f, 0.78f), new Color(1f, 0.92f, 0.80f), 2.4f);
+            MakeEmissive("LED_Crimson", new Color(0.95f, 0.12f, 0.18f), new Color(1f, 0.14f, 0.20f), 2.6f);
+
+            // 12. Animated Digital Wall Material
+            Material digi = new Material(urpLit);
+            Texture2D digiTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/DigitalWall_Display.png");
+            digi.SetTexture("_BaseMap", digiTex);
+            digi.EnableKeyword("_EMISSION");
+            digi.SetTexture("_EmissionMap", digiTex);
+            digi.SetColor("_EmissionColor", Color.white * 1.35f);
+            SaveMat("DigitalWall", digi);
+
+            // 13. Procedural Panel Material
+            Material procMat = new Material(urpLit);
+            procMat.SetFloat("_Smoothness", 0.65f);
+            SaveMat("ProceduralPanel", procMat);
+
+            // 14. Panoramic Skybox Material
+            Shader skyShader = Shader.Find("Skybox/Panoramic");
+            Material skyMat = new Material(skyShader != null ? skyShader : urpUnlit);
+            skyMat.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Skybox_ShowroomPanorama.png"));
+            skyMat.SetFloat("_Exposure", 1.15f);
+            SaveMat("Skybox", skyMat);
+
+            // 15. Render Texture Security Monitor Material
+            RenderTexture rt = new RenderTexture(512, 256, 16, RenderTextureFormat.ARGB32);
+            rt.name = "ShowroomSecurityRT";
+            AssetDatabase.CreateAsset(rt, "Assets/Textures/ShowroomSecurityRT.renderTexture");
+            Material rtMat = new Material(urpUnlit);
+            rtMat.SetTexture("_BaseMap", rt);
+            SaveMat("SecurityMonitor", rtMat);
+
+            return dict;
+        }
+
+        private static Dictionary<string, AnimationClip> CreateKeyframeAnimations()
+        {
+            var clips = new Dictionary<string, AnimationClip>();
+
+            // 1. Automatic Sliding Glass Door Open (Non-linear ease-in-out curve!)
+            AnimationClip MakeDoorClip(string name, float fromX, float toX)
+            {
+                AnimationClip clip = new AnimationClip { name = name, legacy = true };
+                AnimationCurve leftCurve = AnimationCurve.EaseInOut(0f, -fromX, 1.1f, -toX);
+                AnimationCurve rightCurve = AnimationCurve.EaseInOut(0f, fromX, 1.1f, toX);
+                clip.SetCurve("DoorLeaf_Left", typeof(Transform), "localPosition.x", leftCurve);
+                clip.SetCurve("DoorLeaf_Right", typeof(Transform), "localPosition.x", rightCurve);
+                AssetDatabase.CreateAsset(clip, $"Assets/Animations/{name}.anim");
+                clips[name] = clip;
+                return clip;
+            }
+            MakeDoorClip("GlassDoor_Open", 1.15f, 2.75f);
+            MakeDoorClip("GlassDoor_Close", 2.75f, 1.15f);
+
+            // 2. Rising Showcase Platform (Non-linear smooth ease-in-out bounce-back cycle)
+            AnimationClip lift = new AnimationClip { name = "RisingPlatform_Lift", legacy = true };
+            AnimationCurve yCurve = new AnimationCurve(
+                new Keyframe(0.0f, 0.0f, 0f, 0f),
+                new Keyframe(1.4f, 0.55f, 0f, 0f),
+                new Keyframe(2.6f, 0.55f, 0f, 0f),
+                new Keyframe(4.0f, 0.0f, 0f, 0f)
+            );
+            lift.SetCurve("", typeof(Transform), "localPosition.y", yCurve);
+            AssetDatabase.CreateAsset(lift, "Assets/Animations/RisingPlatform_Lift.anim");
+            clips["RisingPlatform_Lift"] = lift;
+
+            return clips;
+        }
+
+        private static AnimatorController CreateGuideAnimatorController()
+        {
+            string path = "Assets/Animations/ShowroomGuide_Controller.controller";
+            if (File.Exists(path)) AssetDatabase.DeleteAsset(path);
+
+            AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(path);
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+
+            var rootSM = ctrl.layers[0].stateMachine;
+            BlendTree tree;
+            AnimatorState blendState = ctrl.CreateBlendTreeInController("Locomotion_BlendTree", out tree, 0);
+            tree.blendType = BlendTreeType.Simple1D;
+            tree.blendParameter = "Speed";
+            tree.useAutomaticThresholds = false;
+
+            // Load embedded clips from ShowroomGuide.fbx
+            UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath("Assets/Models/Character/ShowroomGuide.fbx");
+            AnimationClip idleClip = null, walkClip = null, runClip = null;
+            foreach (var obj in subAssets)
+            {
+                if (obj is AnimationClip ac && !ac.name.StartsWith("__preview__"))
+                {
+                    if (ac.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0) idleClip = ac;
+                    else if (ac.name.IndexOf("Walk", StringComparison.OrdinalIgnoreCase) >= 0) walkClip = ac;
+                    else if (ac.name.IndexOf("Run", StringComparison.OrdinalIgnoreCase) >= 0) runClip = ac;
+                }
+            }
+
+            if (idleClip != null) tree.AddChild(idleClip, 0.0f);
+            if (walkClip != null) tree.AddChild(walkClip, 0.5f);
+            if (runClip != null) tree.AddChild(runClip, 1.0f);
+
+            rootSM.defaultState = blendState;
+            EditorUtility.SetDirty(ctrl);
+            AssetDatabase.SaveAssets();
+            return ctrl;
+        }
+
+        private static GameObject CreateBox(string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, bool isStatic = true)
+        {
+            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            obj.name = name;
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = pos;
+            obj.transform.localScale = scale;
+            obj.GetComponent<Renderer>().sharedMaterial = mat;
+            if (isStatic) GameObjectUtility.SetStaticEditorFlags(obj, StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            return obj;
+        }
+
+        private static void BuildArchitecture(Dictionary<string, Material> mats, Dictionary<string, AnimationClip> anims, AudioSource sfxSrc, AudioClip doorClip)
+        {
+            GameObject arch = new GameObject("ShowroomArchitecture");
+
+            // 24x24 Polished Veined Marble Floor
+            CreateBox("MarbleFloor", arch.transform, new Vector3(0, -0.1f, 0), new Vector3(24f, 0.2f, 24f), mats["MarbleFloor"]);
+
+            // Dark Coffered Ceiling
+            CreateBox("Ceiling", arch.transform, new Vector3(0, 5.6f, 0), new Vector3(24f, 0.25f, 24f), mats["DarkMetal"]);
+
+            // Back Feature Wall (-Z = -12)
+            CreateBox("Wall_Back", arch.transform, new Vector3(0, 2.8f, -12f), new Vector3(24f, 5.6f, 0.35f), mats["WallPanel"]);
+            // Left & Right Architectural Walls
+            CreateBox("Wall_Left", arch.transform, new Vector3(-12f, 2.8f, 0), new Vector3(0.35f, 5.6f, 24f), mats["WallPanel"]);
+            CreateBox("Wall_Right", arch.transform, new Vector3(12f, 2.8f, 0), new Vector3(0.35f, 5.6f, 24f), mats["WallPanel"]);
+
+            // Front Storefront Glass Facade (+Z = +12) with 4.6m central entrance opening
+            CreateBox("FrontWall_Left", arch.transform, new Vector3(-7.15f, 2.8f, 12f), new Vector3(9.7f, 5.6f, 0.16f), mats["Glass"]);
+            CreateBox("FrontWall_Right", arch.transform, new Vector3(7.15f, 2.8f, 12f), new Vector3(9.7f, 5.6f, 0.16f), mats["Glass"]);
+            CreateBox("FrontHeader", arch.transform, new Vector3(0f, 4.7f, 12f), new Vector3(24f, 1.8f, 0.30f), mats["DarkMetal"]);
+
+            // Automatic Sliding Glass Entrance Doors + Non-linear Keyframe Animation + Trigger Zone
+            GameObject doorSystem = new GameObject("AutomaticGlassDoors");
+            doorSystem.transform.SetParent(arch.transform, false);
+            doorSystem.transform.position = new Vector3(0f, 0f, 11.8f);
+
+            GameObject leftLeaf = CreateBox("DoorLeaf_Left", doorSystem.transform, new Vector3(-1.15f, 1.9f, 0f), new Vector3(2.25f, 3.8f, 0.08f), mats["Glass"], false);
+            GameObject rightLeaf = CreateBox("DoorLeaf_Right", doorSystem.transform, new Vector3(1.15f, 1.9f, 0f), new Vector3(2.25f, 3.8f, 0.08f), mats["Glass"], false);
+            CreateBox("DoorFrame_L", leftLeaf.transform, new Vector3(0.48f, 0f, 0f), new Vector3(0.04f, 1f, 1.3f), mats["DarkMetal"], false);
+            CreateBox("DoorFrame_R", rightLeaf.transform, new Vector3(-0.48f, 0f, 0f), new Vector3(0.04f, 1f, 1.3f), mats["DarkMetal"], false);
+
+            Animation doorAnim = doorSystem.AddComponent<Animation>();
+            doorAnim.playAutomatically = false;
+            doorAnim.AddClip(anims["GlassDoor_Open"], "GlassDoor_Open");
+            doorAnim.AddClip(anims["GlassDoor_Close"], "GlassDoor_Close");
+
+            BoxCollider triggerCol = doorSystem.AddComponent<BoxCollider>();
+            triggerCol.isTrigger = true;
+            triggerCol.center = new Vector3(0f, 1.5f, -0.5f);
+            triggerCol.size = new Vector3(5.2f, 3.2f, 4.2f);
+
+            AutomaticDoorTrigger trigger = doorSystem.AddComponent<AutomaticDoorTrigger>();
+            trigger.doorAnimation = doorAnim;
+            trigger.audioSource = sfxSrc;
+            trigger.doorWhoosh = doorClip;
+
+            // Giant Animated Digital Telemetry LED Wall on Back Wall
+            CreateBox("DigitalWallFrame", arch.transform, new Vector3(0f, 2.75f, -11.72f), new Vector3(10.6f, 3.55f, 0.14f), mats["DarkMetal"]);
+            GameObject digiScreen = CreateBox("DigitalWallDisplay", arch.transform, new Vector3(0f, 2.75f, -11.62f), new Vector3(10.2f, 3.2f, 0.06f), mats["DigitalWall"], false);
+            digiScreen.AddComponent<AnimatedUVScroll>();
+
+            // 6 Sleek Architectural Columns with Warm LED Accent Strips
+            Vector3[] colPositions =
+            {
+                new Vector3(-9.2f, 2.8f, -7.5f), new Vector3(9.2f, 2.8f, -7.5f),
+                new Vector3(-9.2f, 2.8f,  0.0f), new Vector3(9.2f, 2.8f,  0.0f),
+                new Vector3(-9.2f, 2.8f,  7.5f), new Vector3(9.2f, 2.8f,  7.5f)
+            };
+            for (int i = 0; i < colPositions.Length; i++)
+            {
+                GameObject col = CreateBox($"Column_{i + 1}", arch.transform, colPositions[i], new Vector3(0.65f, 5.6f, 0.65f), mats["DarkMetal"]);
+                CreateBox("LED_Accent", col.transform, new Vector3(colPositions[i].x < 0 ? 0.52f : -0.52f, 0f, 0f), new Vector3(0.08f, 0.96f, 0.14f), mats["LED_Warm"]);
+            }
+
+            // Procedural Perlin Texture Showcase Wall Art Panel (Left Wall)
+            CreateBox("ProceduralArtFrame", arch.transform, new Vector3(-11.72f, 2.5f, 0f), new Vector3(0.14f, 2.6f, 4.2f), mats["DarkMetal"]);
+            GameObject procPanel = CreateBox("ProceduralPerlinPanel", arch.transform, new Vector3(-11.62f, 2.5f, 0f), new Vector3(0.06f, 2.35f, 3.9f), mats["ProceduralPanel"], false);
+            procPanel.AddComponent<ProceduralTextureGenerator>();
+
+            // Bonus [B] 3.1: Two GPU Vertex-Displacement Silk Banners flanking the Digital Wall
+            CreateSubdividedBanner("VertexWaveBanner_Left", arch.transform, new Vector3(-7.4f, 3.3f, -11.4f), 1.6f, 3.4f, mats["VertexBanner"]);
+            CreateSubdividedBanner("VertexWaveBanner_Right", arch.transform, new Vector3(7.4f, 3.3f, -11.4f), 1.6f, 3.4f, mats["VertexBanner"]);
+        }
+
+        private static void CreateSubdividedBanner(string name, Transform parent, Vector3 pos, float width, float height, Material mat)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = pos;
+            MeshFilter mf = obj.AddComponent<MeshFilter>();
+            MeshRenderer mr = obj.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+
+            int segX = 12, segY = 24;
+            Mesh mesh = new Mesh { name = name + "_Mesh" };
+            Vector3[] verts = new Vector3[(segX + 1) * (segY + 1)];
+            Vector3[] norms = new Vector3[verts.Length];
+            Vector2[] uvs = new Vector2[verts.Length];
+            int[] tris = new int[segX * segY * 6];
+
+            int vi = 0;
+            for (int y = 0; y <= segY; y++)
+            {
+                float v = y / (float)segY;
+                for (int x = 0; x <= segX; x++)
+                {
+                    float u = x / (float)segX;
+                    verts[vi] = new Vector3((u - 0.5f) * width, (v - 0.5f) * height, 0f);
+                    norms[vi] = Vector3.forward;
+                    uvs[vi] = new Vector2(u, v);
+                    vi++;
+                }
+            }
+            int ti = 0;
+            for (int y = 0; y < segY; y++)
+            {
+                for (int x = 0; x < segX; x++)
+                {
+                    int a = y * (segX + 1) + x;
+                    int b = a + 1;
+                    int c = a + segX + 1;
+                    int d = c + 1;
+                    tris[ti++] = a; tris[ti++] = c; tris[ti++] = b;
+                    tris[ti++] = b; tris[ti++] = c; tris[ti++] = d;
+                }
+            }
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            mf.sharedMesh = mesh;
+        }
+
+        private static void BuildProceduralCeilingHalo(Dictionary<string, Material> mats)
+        {
+            GameObject haloObj = new GameObject("Procedural_BezierCeilingLEDHalo");
+            haloObj.transform.position = new Vector3(0f, 4.75f, 0f);
+
+            BezierCurve curve = haloObj.AddComponent<BezierCurve>();
+            curve.closedLoop = true;
+            // Smooth 4-segment closed cubic Bezier ellipse (rX = 6.2m, rZ = 4.6m)
+            float rx = 6.2f, rz = 4.6f, k = 0.55228f;
+            curve.controlPoints = new List<Vector3>
+            {
+                new Vector3( rx, 0, 0),
+                new Vector3( rx, 0.25f,  rz * k),
+                new Vector3( rx * k, 0.25f,  rz),
+                new Vector3( 0, 0,  rz),
+
+                new Vector3(-rx * k, -0.25f,  rz),
+                new Vector3(-rx, -0.25f,  rz * k),
+                new Vector3(-rx, 0, 0),
+
+                new Vector3(-rx, 0.25f, -rz * k),
+                new Vector3(-rx * k, 0.25f, -rz),
+                new Vector3( 0, 0, -rz),
+
+                new Vector3( rx * k, -0.25f, -rz),
+                new Vector3( rx, -0.25f, -rz * k),
+                new Vector3( rx, 0, 0),
+            };
+
+            ProceduralCeilingTube tube = haloObj.AddComponent<ProceduralCeilingTube>();
+            tube.pathCurve = curve;
+            tube.lengthSegments = 96;
+            tube.radialSegments = 12;
+            tube.tubeRadius = 0.085f;
+            haloObj.GetComponent<MeshRenderer>().sharedMaterial = mats["LED_Cyan"];
+            Mesh generated = tube.GenerateTubeMesh();
+            AssetDatabase.CreateAsset(generated, "Assets/Models/Procedural_BezierCeilingHalo.asset");
+        }
+
+        private static (Transform carRoot, CarShowcaseController showcaseCtrl) BuildTurntableAndCar(
+            Dictionary<string, Material> mats,
+            Dictionary<string, AnimationClip> anims,
+            AudioSource sfxSrc, AudioClip doorClip, AudioClip switchClip, AudioClip clickClip)
+        {
+            // Rising Showcase Platform Wrapper (for Keyframe non-linear lift animation)
+            GameObject platformLift = new GameObject("RisingShowcasePlatform");
+            platformLift.transform.position = Vector3.zero;
+            Animation liftAnim = platformLift.AddComponent<Animation>();
+            liftAnim.playAutomatically = false;
+            liftAnim.AddClip(anims["RisingPlatform_Lift"], "RisingPlatform_Lift");
+
+            // Parent Turntable Node (Level 1 of hierarchy: Turntable -> CarRoot -> WheelHub -> Wheel)
+            GameObject turntableObj = new GameObject("TurntableRoot");
+            turntableObj.transform.SetParent(platformLift.transform, false);
+            TurntableController ttCtrl = turntableObj.AddComponent<TurntableController>();
+
+            // Sleek circular metallic turntable deck + glowing cyan underglow ring
+            GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            deck.name = "TurntableDeck";
+            deck.transform.SetParent(turntableObj.transform, false);
+            deck.transform.localPosition = new Vector3(0f, 0.09f, 0f);
+            deck.transform.localScale = new Vector3(5.6f, 0.09f, 5.6f);
+            deck.GetComponent<Renderer>().sharedMaterial = mats["DarkMetal"];
+
+            GameObject glowRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            glowRing.name = "TurntableUnderglowRing";
+            glowRing.transform.SetParent(turntableObj.transform, false);
+            glowRing.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            glowRing.transform.localScale = new Vector3(5.78f, 0.025f, 5.78f);
+            glowRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Cyan"];
+
+            // Floating Hovering & Scaling Accent Ring (Time.deltaTime translation + rotation + scale)
+            GameObject floatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            floatRing.name = "FloatingSpecHalo";
+            floatRing.transform.SetParent(turntableObj.transform, false);
+            floatRing.transform.localPosition = new Vector3(0f, 3.55f, 0f);
+            floatRing.transform.localScale = new Vector3(2.8f, 0.018f, 2.8f);
+            floatRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Crimson"];
+            UnityEngine.Object.DestroyImmediate(floatRing.GetComponent<Collider>());
+            ttCtrl.floatingRing = floatRing.transform;
+
+            // Instantiate Custom Blender ApexGT_SportsCar.fbx
+            GameObject carPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/ApexGT_SportsCar.fbx");
+            GameObject carInstance = (GameObject)PrefabUtility.InstantiatePrefab(carPrefab);
+            carInstance.name = "ApexGT_SportsCar";
+            carInstance.transform.SetParent(turntableObj.transform, false);
+            carInstance.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+            carInstance.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
+
+            CarShowcaseController showcase = carInstance.AddComponent<CarShowcaseController>();
+            showcase.carPaintMaterial = mats["CarPaint"];
+            showcase.hologramMaterial = mats["Hologram"];
+            showcase.headlightOnMat = mats["HeadlightOn"];
+            showcase.headlightOffMat = mats["HeadlightOff"];
+            showcase.turntable = ttCtrl;
+            showcase.risingPlatformAnim = liftAnim;
+            showcase.sfxSource = sfxSrc;
+            showcase.doorWhooshClip = doorClip;
+            showcase.switchChimeClip = switchClip;
+            showcase.clickClip = clickClip;
+
+            // Assign custom HLSL & PBR materials to every part of the imported Blender car + add Raycast Colliders
+            var paintRenderers = new List<Renderer>();
+            var headlightRenderers = new List<Renderer>();
+            var frontHubs = new List<Transform>();
+            var allWheels = new List<Transform>();
+
+            foreach (Transform t in carInstance.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "CarRoot") ttCtrl.carRoot = t;
+                if (t.name == "DoorPivot_Left") showcase.leftDoorPivot = t;
+                if (t.name == "DoorPivot_Right") showcase.rightDoorPivot = t;
+                if (t.name == "WheelHub_FL" || t.name == "WheelHub_FR") frontHubs.Add(t);
+                if (t.name.StartsWith("Wheel_")) allWheels.Add(t);
+
+                Renderer r = t.GetComponent<Renderer>();
+                if (r == null) continue;
+
+                if (t.name == "Body_Chassis" || t.name.EndsWith("_Body"))
+                {
+                    r.sharedMaterial = mats["CarPaint"];
+                    paintRenderers.Add(r);
+
+                    var col = t.gameObject.AddComponent<BoxCollider>();
+                    var interact = t.gameObject.AddComponent<CarShowroomInteractable>();
+                    interact.controller = showcase;
+                    if (t.name.Contains("Door_Left"))
+                    {
+                        interact.action = CarInteractAction.ToggleLeftDoor;
+                        interact.promptLabel = "Open / Close Left Door";
+                    }
+                    else if (t.name.Contains("Door_Right"))
+                    {
+                        interact.action = CarInteractAction.ToggleRightDoor;
+                        interact.promptLabel = "Open / Close Right Door";
+                    }
+                    else
+                    {
+                        interact.action = CarInteractAction.CyclePaintColor;
+                        interact.promptLabel = "Cycle Custom HLSL Car Paint Finish";
+                    }
+                }
+                else if (t.name.Contains("Glass"))
+                {
+                    r.sharedMaterial = mats["Glass"];
+                }
+                else if (t.name.Contains("CarbonAero") || t.name.Contains("Mirror"))
+                {
+                    r.sharedMaterial = mats["CarbonAero"];
+                }
+                else if (t.name.Contains("Rim") || t.name.Contains("Exhaust"))
+                {
+                    r.sharedMaterial = mats["AlloyRim"];
+                }
+                else if (t.name.Contains("Tire") || t.name.Contains("Interior"))
+                {
+                    r.sharedMaterial = mats["TireRubber"];
+                }
+                else if (t.name.Contains("Headlight"))
+                {
+                    r.sharedMaterial = mats["HeadlightOn"];
+                    headlightRenderers.Add(r);
+                    t.gameObject.AddComponent<BoxCollider>();
+                    var interact = t.gameObject.AddComponent<CarShowroomInteractable>();
+                    interact.controller = showcase;
+                    interact.action = CarInteractAction.ToggleHeadlights;
+                    interact.promptLabel = "Toggle Emissive Headlights";
+                }
+                else if (t.name.Contains("Taillight"))
+                {
+                    r.sharedMaterial = mats["Taillight"];
+                }
+                else if (t.name.Contains("Caliper"))
+                {
+                    r.sharedMaterial = mats["LED_Crimson"];
+                }
+            }
+
+            // Add 2 Real-Time Headlight SpotLights attached to Car
+            var spotList = new List<Light>();
+            foreach (float sx in new[] { -0.66f, 0.66f })
+            {
+                GameObject hl = new GameObject(sx < 0 ? "HeadlightSpot_L" : "HeadlightSpot_R");
+                hl.transform.SetParent(carInstance.transform, false);
+                hl.transform.localPosition = new Vector3(sx, 0.56f, 2.25f);
+                hl.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+                Light l = hl.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.color = new Color(0.92f, 0.97f, 1f);
+                l.intensity = 18f;
+                l.range = 14f;
+                l.spotAngle = 52f;
+                l.shadows = LightShadows.None;
+                spotList.Add(l);
+            }
+
+            showcase.paintRenderers = paintRenderers.ToArray();
+            showcase.headlightRenderers = headlightRenderers.ToArray();
+            showcase.headlightSpots = spotList.ToArray();
+            ttCtrl.frontWheelHubs = frontHubs.ToArray();
+            ttCtrl.allWheels = allWheels.ToArray();
+
+            // Clickable Turntable Rim
+            var deckInteract = deck.AddComponent<CarShowroomInteractable>();
+            deckInteract.controller = showcase;
+            deckInteract.action = CarInteractAction.ToggleTurntable;
+            deckInteract.promptLabel = "Cycle Turntable Rotation Speed";
+
+            // 2 Sleek Interactive Info Pedestals flanking the Turntable (Hologram Mode + Rising Platform)
+            CreateInteractivePedestal("Pedestal_Hologram", new Vector3(-3.8f, 0f, 2.2f), mats["DarkMetal"], mats["LED_Cyan"],
+                showcase, CarInteractAction.ToggleHologramMode, "Toggle Hologram / Dissolve Shader Mode");
+            CreateInteractivePedestal("Pedestal_PlatformLift", new Vector3(3.8f, 0f, 2.2f), mats["DarkMetal"], mats["LED_Crimson"],
+                showcase, CarInteractAction.TriggerPlatform, "Trigger Non-Linear Platform Lift Animation");
+
+            return (carInstance.transform, showcase);
+        }
+
+        private static void CreateInteractivePedestal(string name, Vector3 pos, Material bodyMat, Material topMat,
+            CarShowcaseController ctrl, CarInteractAction action, string prompt)
+        {
+            GameObject ped = new GameObject(name);
+            ped.transform.position = pos;
+            CreateBox("Base", ped.transform, new Vector3(0, 0.52f, 0), new Vector3(0.48f, 1.04f, 0.48f), bodyMat, false);
+            GameObject btnTop = CreateBox("TouchScreen", ped.transform, new Vector3(0, 1.08f, 0), new Vector3(0.42f, 0.08f, 0.36f), topMat, false);
+            btnTop.transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            var inter = btnTop.AddComponent<CarShowroomInteractable>();
+            inter.controller = ctrl;
+            inter.action = action;
+            inter.promptLabel = prompt;
+        }
+
+        private static void BuildShowroomGuide(AnimatorController guideController)
+        {
+            GameObject guidePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Character/ShowroomGuide.fbx");
+            if (guidePrefab == null) return;
+
+            GameObject guide = (GameObject)PrefabUtility.InstantiatePrefab(guidePrefab);
+            guide.name = "ShowroomGuide_Character";
+            guide.transform.position = new Vector3(-5.5f, 0f, -5.5f);
+
+            Animator anim = guide.GetComponent<Animator>();
+            if (anim == null) anim = guide.AddComponent<Animator>();
+            anim.runtimeAnimatorController = guideController;
+            anim.applyRootMotion = false;
+
+            guide.AddComponent<ShowroomGuideController>();
+        }
+
+        private static void BuildReceptionAndSecurityCam(Dictionary<string, Material> mats)
+        {
+            GameObject deskRoot = new GameObject("ReceptionAndSecurityMonitor");
+            deskRoot.transform.position = new Vector3(7.4f, 0f, -7.8f);
+            deskRoot.transform.rotation = Quaternion.Euler(0f, -32f, 0f);
+
+            // Modern Architectural Reception Counter
+            CreateBox("CounterBody", deskRoot.transform, new Vector3(0, 0.55f, 0), new Vector3(3.2f, 1.1f, 0.9f), mats["DarkMetal"]);
+            CreateBox("CounterTop", deskRoot.transform, new Vector3(0, 1.12f, 0), new Vector3(3.35f, 0.08f, 1.02f), mats["MarbleFloor"]);
+            CreateBox("CounterLED", deskRoot.transform, new Vector3(0, 0.96f, 0.47f), new Vector3(3.0f, 0.06f, 0.04f), mats["LED_Cyan"]);
+
+            // Bonus [B] 3.3: Live Render Texture Security Monitor Screen on Desk
+            CreateBox("MonitorStand", deskRoot.transform, new Vector3(0, 1.45f, -0.1f), new Vector3(0.14f, 0.65f, 0.12f), mats["DarkMetal"]);
+            CreateBox("MonitorBezel", deskRoot.transform, new Vector3(0, 1.88f, -0.05f), new Vector3(1.95f, 1.05f, 0.08f), mats["DarkMetal"]);
+            GameObject screen = CreateBox("MonitorScreen_RenderTexture", deskRoot.transform, new Vector3(0, 1.88f, 0.0f), new Vector3(1.82f, 0.92f, 0.02f), mats["SecurityMonitor"], false);
+            screen.transform.localScale = new Vector3(-1.82f, 0.92f, 0.02f);
+
+            // Overhead Security Camera rendering live to ShowroomSecurityRT
+            GameObject secCamObj = new GameObject("SecurityCamera_RT");
+            secCamObj.transform.position = new Vector3(-8.2f, 4.3f, 7.8f);
+            secCamObj.transform.LookAt(new Vector3(0f, 0.8f, 0f));
+            Camera secCam = secCamObj.AddComponent<Camera>();
+            secCam.fieldOfView = 48f;
+            secCam.targetTexture = AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Textures/ShowroomSecurityRT.renderTexture");
+            secCam.depth = -5;
+        }
+
+        private static void BuildPhysicsAndParticles(Dictionary<string, Material> mats, AudioSource sfxSrc, AudioClip impactClip)
+        {
+            // Impact Sparks ParticleSystem shared by physics props
+            GameObject sparksObj = new GameObject("PhysicsImpactSparks");
+            ParticleSystem sparksPS = sparksObj.AddComponent<ParticleSystem>();
+            var sm = sparksPS.main;
+            sm.playOnAwake = false;
+            sm.startLifetime = 0.45f;
+            sm.startSpeed = 3.5f;
+            sm.startSize = 0.09f;
+            sm.startColor = new Color(0.2f, 0.9f, 1f, 1f);
+            sm.gravityModifier = 0.8f;
+            var sem = sparksPS.emission;
+            sem.enabled = false;
+            var ssh = sparksPS.shape;
+            ssh.shapeType = ParticleSystemShapeType.Sphere;
+            ssh.radius = 0.08f;
+            sparksObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = mats["LED_Cyan"];
+
+            // Interactive Physics Showcase Zone (Right Side of Showroom)
+            GameObject physRoot = new GameObject("InteractivePhysicsZone");
+            physRoot.transform.position = new Vector3(7.2f, 0f, 3.2f);
+            CreateBox("PhysicsMat", physRoot.transform, new Vector3(0, 0.02f, 0), new Vector3(3.4f, 0.04f, 3.4f), mats["CarbonAero"]);
+
+            Vector3[] ballOffsets =
+            {
+                new Vector3(-0.7f, 0.9f, -0.5f),
+                new Vector3( 0.6f, 1.3f, -0.4f),
+                new Vector3(-0.3f, 1.7f,  0.6f),
+                new Vector3( 0.7f, 2.1f,  0.5f)
+            };
+            for (int i = 0; i < ballOffsets.Length; i++)
+            {
+                GameObject orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                orb.name = $"PhysicsProp_Orb_{i + 1}";
+                orb.transform.SetParent(physRoot.transform, false);
+                orb.transform.localPosition = ballOffsets[i];
+                orb.transform.localScale = Vector3.one * 0.42f;
+                orb.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? mats["AlloyRim"] : mats["LED_Cyan"];
+
+                Rigidbody rb = orb.AddComponent<Rigidbody>();
+                rb.mass = 1.4f;
+                rb.linearDamping = 0.35f;
+                rb.angularDamping = 0.4f;
+
+                var prop = orb.AddComponent<InteractivePhysicsProp>();
+                prop.sfxSource = sfxSrc;
+                prop.impactClip = impactClip;
+                prop.impactSparks = sparksPS;
+                prop.glowRenderer = orb.GetComponent<Renderer>();
+
+                var inter = orb.AddComponent<CarShowroomInteractable>();
+                inter.action = CarInteractAction.KickPhysicsProp;
+                inter.promptLabel = "Launch Physics Orb (Rigidbody Impulse)";
+            }
+
+            // Stage Atmospheric Dust / Light-Mote Particle System around the Central Car
+            GameObject fogObj = new GameObject("StageAtmosphericParticles");
+            fogObj.transform.position = new Vector3(0f, 1.2f, 0f);
+            ParticleSystem fogPS = fogObj.AddComponent<ParticleSystem>();
+            var fm = fogPS.main;
+            fm.loop = true;
+            fm.startLifetime = 6.5f;
+            fm.startSpeed = 0.16f;
+            fm.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.085f);
+            fm.startColor = new Color(0.75f, 0.92f, 1f, 0.45f);
+            fm.maxParticles = 160;
+            var fem = fogPS.emission;
+            fem.rateOverTime = 22f;
+            var fsh = fogPS.shape;
+            fsh.shapeType = ParticleSystemShapeType.Cylinder;
+            fsh.radius = 4.2f;
+            fsh.length = 2.4f;
+            fogObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = mats["LED_Cyan"];
+        }
+
+        private static (Light dirLight, Volume postVol) BuildLightingAndPostProcessing()
+        {
+            GameObject lightRoot = new GameObject("ShowroomLighting");
+
+            // 1. Directional Light (Warm Twilight Key Light with tuned real-time shadow bias)
+            GameObject dirObj = new GameObject("DirectionalLight_Key");
+            dirObj.transform.SetParent(lightRoot.transform);
+            dirObj.transform.rotation = Quaternion.Euler(46f, -34f, 0f);
+            Light dir = dirObj.AddComponent<Light>();
+            dir.type = LightType.Directional;
+            dir.color = new Color(1.0f, 0.95f, 0.88f);
+            dir.intensity = 1.45f;
+            dir.shadows = LightShadows.Soft;
+            dir.shadowStrength = 0.82f;
+            dir.shadowBias = 0.04f;
+            dir.shadowNormalBias = 0.35f;
+
+            // 2. Four Overhead Showroom Spot Lights focused on the Apex GT Sports Car
+            Vector3[] spotPos =
+            {
+                new Vector3( 3.6f, 5.1f,  3.6f),
+                new Vector3(-3.6f, 5.1f,  3.6f),
+                new Vector3( 3.6f, 5.1f, -3.6f),
+                new Vector3(-3.6f, 5.1f, -3.6f)
+            };
+            for (int i = 0; i < spotPos.Length; i++)
+            {
+                GameObject sp = new GameObject($"ShowroomSpot_{i + 1}");
+                sp.transform.SetParent(lightRoot.transform);
+                sp.transform.position = spotPos[i];
+                sp.transform.LookAt(new Vector3(0f, 0.55f, 0f));
+                Light l = sp.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.color = (i % 2 == 0) ? new Color(1f, 0.96f, 0.90f) : new Color(0.86f, 0.94f, 1f);
+                l.intensity = 28f;
+                l.range = 14f;
+                l.spotAngle = 58f;
+                l.shadows = (i == 0) ? LightShadows.Soft : LightShadows.None;
+                l.shadowBias = 0.04f;
+            }
+
+            // 3. Point Lights (Turntable Cyan Underglow + Architectural Gallery Wall Fill)
+            (Vector3 pos, Color col, float inten, float range)[] ptConfigs =
+            {
+                (new Vector3( 0.0f, 0.65f,  0.0f), new Color(0.15f, 0.82f, 1.0f), 4.5f, 7.5f),
+                (new Vector3(-7.5f, 3.2f, -6.5f), new Color(1.0f, 0.86f, 0.72f), 8.0f, 12f),
+                (new Vector3( 7.5f, 3.2f, -6.5f), new Color(1.0f, 0.86f, 0.72f), 8.0f, 12f),
+                (new Vector3( 7.2f, 3.2f,  3.5f), new Color(0.70f, 0.88f, 1.0f), 7.5f, 11f)
+            };
+            for (int i = 0; i < ptConfigs.Length; i++)
+            {
+                GameObject po = new GameObject($"ShowroomPoint_{i + 1}");
+                po.transform.SetParent(lightRoot.transform);
+                po.transform.position = ptConfigs[i].pos;
+                Light l = po.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = ptConfigs[i].col;
+                l.intensity = ptConfigs[i].inten;
+                l.range = ptConfigs[i].range;
+                l.lightmapBakeType = LightmapBakeType.Mixed;
+            }
+
+            // 4. Light Probe Group (3D Grid for Mixed Lighting on Dynamic Car & Guide)
+            GameObject lpObj = new GameObject("ShowroomLightProbes");
+            lpObj.transform.SetParent(lightRoot.transform);
+            LightProbeGroup lpg = lpObj.AddComponent<LightProbeGroup>();
+            var probes = new List<Vector3>();
+            for (int x = -8; x <= 8; x += 4)
+            {
+                for (int z = -8; z <= 8; z += 4)
+                {
+                    probes.Add(new Vector3(x, 0.8f, z));
+                    probes.Add(new Vector3(x, 3.2f, z));
+                }
+            }
+            lpg.probePositions = probes.ToArray();
+
+            // 5. Reflection Probe directly over the Sports Car
+            GameObject rpObj = new GameObject("ShowroomReflectionProbe");
+            rpObj.transform.SetParent(lightRoot.transform);
+            rpObj.transform.position = new Vector3(0f, 1.45f, 0f);
+            ReflectionProbe rp = rpObj.AddComponent<ReflectionProbe>();
+            rp.mode = ReflectionProbeMode.Realtime;
+            rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            rp.size = new Vector3(24f, 6f, 24f);
+            rp.resolution = 256;
+            rp.intensity = 1.15f;
+
+            // 6. Global Post-Processing Volume (ACES Tonemapping + Bloom + Vignette + Color Adjustments)
+            GameObject volObj = new GameObject("GlobalPostProcessVolume");
+            Volume vol = volObj.AddComponent<Volume>();
+            vol.isGlobal = true;
+            VolumeProfile profile = ScriptableObject.CreateInstance<VolumeProfile>();
+
+            var tone = profile.Add<Tonemapping>(true);
+            tone.mode.Override(TonemappingMode.ACES);
+
+            var bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.45f);
+            bloom.scatter.Override(0.68f);
+
+            var vig = profile.Add<Vignette>(true);
+            vig.intensity.Override(0.24f);
+            vig.smoothness.Override(0.42f);
+
+            var colorAdj = profile.Add<ColorAdjustments>(true);
+            colorAdj.postExposure.Override(0.18f);
+            colorAdj.contrast.Override(10f);
+            colorAdj.saturation.Override(8f);
+
+            AssetDatabase.CreateAsset(profile, "Assets/Settings/ShowroomPostProcessProfile.asset");
+            vol.sharedProfile = profile;
+
+            return (dir, vol);
+        }
+
+        private static void BuildCameraAndUI(Transform carRoot, CarShowcaseController showcase, Light dirLight, Volume postVol, AudioSource ambientSrc)
+        {
+            // De Casteljau Bezier Cinematic Camera Rail
+            GameObject railObj = new GameObject("BezierCameraRail");
+            BezierCurve rail = railObj.AddComponent<BezierCurve>();
+            rail.closedLoop = true;
+            rail.controlPoints = new List<Vector3>
+            {
+                new Vector3( 5.8f, 1.65f,  5.2f),
+                new Vector3( 7.0f, 2.65f,  0.5f),
+                new Vector3( 5.8f, 3.10f, -4.8f),
+                new Vector3( 0.0f, 2.40f, -6.2f),
+
+                new Vector3(-5.8f, 1.85f, -5.0f),
+                new Vector3(-7.0f, 1.35f,  0.0f),
+                new Vector3(-5.5f, 1.55f,  5.2f),
+
+                new Vector3(-2.5f, 2.25f,  6.8f),
+                new Vector3( 2.8f, 1.50f,  6.8f),
+                new Vector3( 5.8f, 1.65f,  5.2f),
+            };
+
+            // Main Camera with URP Post-Processing + FXAA + AudioListener + Player Trigger Collider
+            GameObject camObj = new GameObject("Main Camera");
+            camObj.tag = "MainCamera";
+            camObj.transform.position = new Vector3(-5.4f, 1.72f, 6.4f);
+            camObj.transform.LookAt(new Vector3(0f, 0.85f, 0f));
+
+            Camera cam = camObj.AddComponent<Camera>();
+            cam.fieldOfView = 58f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 120f;
+            cam.useOcclusionCulling = true;
+
+            var urpCam = camObj.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+
+            camObj.AddComponent<AudioListener>();
+
+            // Small kinematic Rigidbody + SphereCollider so walking near AutomaticGlassDoors fires OnTriggerEnter!
+            SphereCollider playerCol = camObj.AddComponent<SphereCollider>();
+            playerCol.radius = 0.45f;
+            Rigidbody playerRb = camObj.AddComponent<Rigidbody>();
+            playerRb.isKinematic = true;
+            playerRb.useGravity = false;
+
+            ShowroomCameraController camCtrl = camObj.AddComponent<ShowroomCameraController>();
+            camCtrl.cameraRail = rail;
+            camCtrl.carFocusTarget = carRoot;
+
+            RaycastInteractor interactor = camObj.AddComponent<RaycastInteractor>();
+            interactor.targetCamera = cam;
+
+            // UI & Debug Manager
+            GameObject uiObj = new GameObject("ShowroomUIManager");
+            ShowroomUIManager uiMgr = uiObj.AddComponent<ShowroomUIManager>();
+            uiMgr.cameraController = camCtrl;
+            uiMgr.raycastInteractor = interactor;
+            uiMgr.carController = showcase;
+            uiMgr.mainDirectionalLight = dirLight;
+            uiMgr.postProcessVolume = postVol;
+            uiMgr.ambientAudio = ambientSrc;
+        }
+    }
+}
