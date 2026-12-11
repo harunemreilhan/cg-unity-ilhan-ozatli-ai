@@ -22,11 +22,11 @@ namespace Showroom.CameraSystem
     public class ShowroomCameraController : MonoBehaviour
     {
         [Header("Navigation")]
-        public float walkSpeed = 4.8f;
-        public float sprintMultiplier = 1.75f;
+        public float walkSpeed = 5.4f;
+        public float sprintMultiplier = 1.85f;
         public float mouseSensitivity = 0.16f;
-        public Vector2 roomBoundsX = new Vector2(-10.8f, 10.8f);
-        public Vector2 roomBoundsZ = new Vector2(-11.2f, 11.2f);
+        public Vector2 roomBoundsX = new Vector2(-15.6f, 15.6f);
+        public Vector2 roomBoundsZ = new Vector2(-12.6f, 12.6f);
         public float eyeHeight = 1.72f;
 
         [Header("Bezier Cinematic Rail")]

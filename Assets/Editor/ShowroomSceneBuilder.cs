@@ -560,27 +560,27 @@ namespace Showroom.EditorTools
         {
             GameObject arch = new GameObject("ShowroomArchitecture");
 
-            // 24x24 Polished Veined Marble Floor
-            CreateBox("MarbleFloor", arch.transform, new Vector3(0, -0.1f, 0), new Vector3(24f, 0.2f, 24f), mats["MarbleFloor"]);
+            // 34x28 Grand Luxury Veined Italian Marble Floor
+            CreateBox("MarbleFloor", arch.transform, new Vector3(0, -0.1f, 0), new Vector3(34f, 0.2f, 28f), mats["MarbleFloor"]);
 
-            // Dark Coffered Ceiling (Grand 6.8m gallery height)
-            CreateBox("Ceiling", arch.transform, new Vector3(0, 6.8f, 0), new Vector3(24f, 0.25f, 24f), mats["DarkMetal"]);
+            // Dark Coffered Ceiling (Grand 7.6m gallery height)
+            CreateBox("Ceiling", arch.transform, new Vector3(0, 7.6f, 0), new Vector3(34f, 0.25f, 28f), mats["DarkMetal"]);
 
-            // Back Feature Wall (-Z = -12)
-            CreateBox("Wall_Back", arch.transform, new Vector3(0, 3.4f, -12f), new Vector3(24f, 6.8f, 0.35f), mats["WallPanel"]);
-            // Left & Right Architectural Walls
-            CreateBox("Wall_Left", arch.transform, new Vector3(-12f, 3.4f, 0), new Vector3(0.35f, 6.8f, 24f), mats["WallPanel"]);
-            CreateBox("Wall_Right", arch.transform, new Vector3(12f, 3.4f, 0), new Vector3(0.35f, 6.8f, 24f), mats["WallPanel"]);
+            // Back Feature Wall (-Z = -14)
+            CreateBox("Wall_Back", arch.transform, new Vector3(0, 3.8f, -14f), new Vector3(34f, 7.6f, 0.35f), mats["WallPanel"]);
+            // Left & Right Architectural Walls (-X = -17, +X = +17)
+            CreateBox("Wall_Left", arch.transform, new Vector3(-17f, 3.8f, 0), new Vector3(0.35f, 7.6f, 28f), mats["WallPanel"]);
+            CreateBox("Wall_Right", arch.transform, new Vector3(17f, 3.8f, 0), new Vector3(0.35f, 7.6f, 28f), mats["WallPanel"]);
 
-            // Front Storefront Glass Facade (+Z = +12) with 4.6m central entrance opening
-            CreateBox("FrontWall_Left", arch.transform, new Vector3(-7.15f, 3.4f, 12f), new Vector3(9.7f, 6.8f, 0.16f), mats["Glass"]);
-            CreateBox("FrontWall_Right", arch.transform, new Vector3(7.15f, 3.4f, 12f), new Vector3(9.7f, 6.8f, 0.16f), mats["Glass"]);
-            CreateBox("FrontHeader", arch.transform, new Vector3(0f, 5.3f, 12f), new Vector3(24f, 3.0f, 0.30f), mats["DarkMetal"]);
+            // Front Storefront Glass Facade (+Z = +14) with 5.0m central entrance opening
+            CreateBox("FrontWall_Left", arch.transform, new Vector3(-9.75f, 3.8f, 14f), new Vector3(14.5f, 7.6f, 0.16f), mats["Glass"]);
+            CreateBox("FrontWall_Right", arch.transform, new Vector3(9.75f, 3.8f, 14f), new Vector3(14.5f, 7.6f, 0.16f), mats["Glass"]);
+            CreateBox("FrontHeader", arch.transform, new Vector3(0f, 5.8f, 14f), new Vector3(34f, 3.6f, 0.30f), mats["DarkMetal"]);
 
             // Automatic Sliding Glass Entrance Doors + Non-linear Keyframe Animation + Trigger Zone
             GameObject doorSystem = new GameObject("AutomaticGlassDoors");
             doorSystem.transform.SetParent(arch.transform, false);
-            doorSystem.transform.position = new Vector3(0f, 0f, 11.8f);
+            doorSystem.transform.position = new Vector3(0f, 0f, 13.8f);
 
             GameObject leftLeaf = CreateBox("DoorLeaf_Left", doorSystem.transform, new Vector3(-1.15f, 1.9f, 0f), new Vector3(2.25f, 3.8f, 0.08f), mats["Glass"], false);
             GameObject rightLeaf = CreateBox("DoorLeaf_Right", doorSystem.transform, new Vector3(1.15f, 1.9f, 0f), new Vector3(2.25f, 3.8f, 0.08f), mats["Glass"], false);
@@ -603,31 +603,32 @@ namespace Showroom.EditorTools
             trigger.doorWhoosh = doorClip;
 
             // Giant Animated Digital Telemetry LED Wall on Back Wall
-            CreateBox("DigitalWallFrame", arch.transform, new Vector3(0f, 2.75f, -11.72f), new Vector3(10.6f, 3.55f, 0.14f), mats["DarkMetal"]);
-            GameObject digiScreen = CreateBox("DigitalWallDisplay", arch.transform, new Vector3(0f, 2.75f, -11.62f), new Vector3(10.2f, 3.2f, 0.06f), mats["DigitalWall"], false);
+            CreateBox("DigitalWallFrame", arch.transform, new Vector3(0f, 3.1f, -13.72f), new Vector3(12.6f, 3.85f, 0.14f), mats["DarkMetal"]);
+            GameObject digiScreen = CreateBox("DigitalWallDisplay", arch.transform, new Vector3(0f, 3.1f, -13.62f), new Vector3(12.2f, 3.5f, 0.06f), mats["DigitalWall"], false);
             digiScreen.AddComponent<AnimatedUVScroll>();
 
-            // 6 Sleek Architectural Columns with Warm LED Accent Strips
+            // 8 Grand Architectural Columns with Warm LED Accent Strips
             Vector3[] colPositions =
             {
-                new Vector3(-9.2f, 3.4f, -7.5f), new Vector3(9.2f, 3.4f, -7.5f),
-                new Vector3(-9.2f, 3.4f,  0.0f), new Vector3(9.2f, 3.4f,  0.0f),
-                new Vector3(-9.2f, 3.4f,  7.5f), new Vector3(9.2f, 3.4f,  7.5f)
+                new Vector3(-14.2f, 3.8f, -9.5f), new Vector3(14.2f, 3.8f, -9.5f),
+                new Vector3(-14.2f, 3.8f, -3.0f), new Vector3(14.2f, 3.8f, -3.0f),
+                new Vector3(-14.2f, 3.8f,  3.5f), new Vector3(14.2f, 3.8f,  3.5f),
+                new Vector3(-14.2f, 3.8f, 10.0f), new Vector3(14.2f, 3.8f, 10.0f)
             };
             for (int i = 0; i < colPositions.Length; i++)
             {
-                GameObject col = CreateBox($"Column_{i + 1}", arch.transform, colPositions[i], new Vector3(0.65f, 6.8f, 0.65f), mats["DarkMetal"]);
+                GameObject col = CreateBox($"Column_{i + 1}", arch.transform, colPositions[i], new Vector3(0.72f, 7.6f, 0.72f), mats["DarkMetal"]);
                 CreateBox("LED_Accent", col.transform, new Vector3(colPositions[i].x < 0 ? 0.52f : -0.52f, 0f, 0f), new Vector3(0.08f, 0.96f, 0.14f), mats["LED_Warm"]);
             }
 
             // Procedural Perlin Texture Showcase Wall Art Panel (Left Wall)
-            CreateBox("ProceduralArtFrame", arch.transform, new Vector3(-11.72f, 2.5f, 0f), new Vector3(0.14f, 2.6f, 4.2f), mats["DarkMetal"]);
-            GameObject procPanel = CreateBox("ProceduralPerlinPanel", arch.transform, new Vector3(-11.62f, 2.5f, 0f), new Vector3(0.06f, 2.35f, 3.9f), mats["ProceduralPanel"], false);
+            CreateBox("ProceduralArtFrame", arch.transform, new Vector3(-16.72f, 2.8f, 0f), new Vector3(0.14f, 2.8f, 4.6f), mats["DarkMetal"]);
+            GameObject procPanel = CreateBox("ProceduralPerlinPanel", arch.transform, new Vector3(-16.62f, 2.8f, 0f), new Vector3(0.06f, 2.55f, 4.3f), mats["ProceduralPanel"], false);
             procPanel.AddComponent<ProceduralTextureGenerator>();
 
             // Bonus [B] 3.1: Two GPU Vertex-Displacement Silk Banners flanking the Digital Wall
-            CreateSubdividedBanner("VertexWaveBanner_Left", arch.transform, new Vector3(-7.4f, 3.3f, -11.4f), 1.6f, 3.4f, mats["VertexBanner"]);
-            CreateSubdividedBanner("VertexWaveBanner_Right", arch.transform, new Vector3(7.4f, 3.3f, -11.4f), 1.6f, 3.4f, mats["VertexBanner"]);
+            CreateSubdividedBanner("VertexWaveBanner_Left", arch.transform, new Vector3(-8.8f, 3.6f, -13.4f), 1.8f, 3.8f, mats["VertexBanner"]);
+            CreateSubdividedBanner("VertexWaveBanner_Right", arch.transform, new Vector3(8.8f, 3.6f, -13.4f), 1.8f, 3.8f, mats["VertexBanner"]);
         }
 
         private static void CreateSubdividedBanner(string name, Transform parent, Vector3 pos, float width, float height, Material mat)
@@ -861,42 +862,123 @@ namespace Showroom.EditorTools
                 }
             }
 
-            // Place our Custom Blender Model (ApexGT_SportsCar.fbx) as a 1:3 Scale Concept Maquette on a Showcase Plinth
-            // (Satisfies [M] 3.2 custom Blender model + openable doors via Quaternion.Slerp!)
-            GameObject maquetteRoot = new GameObject("CustomBlender_ConceptMaquette");
-            maquetteRoot.transform.position = new Vector3(-6.2f, 0f, 3.8f);
-            CreateBox("MaquettePlinth", maquetteRoot.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.8f, 0.90f, 2.2f), mats["DarkMetal"]);
-            CreateBox("MaquetteLEDTrim", maquetteRoot.transform, new Vector3(0f, 0.91f, 0f), new Vector3(1.84f, 0.03f, 2.24f), mats["LED_Cyan"]);
+            // =========================================================================
+            // SECONDARY FULL-SIZE EXHIBITION STANDS AROUND THE GRAND SHOWROOM GALLERY
+            // =========================================================================
+            GameObject baysRoot = new GameObject("ExhibitionCarStands");
 
+            GameObject CreateExhibitionStand(string standName, Vector3 pos, float rotY, Material accentLED)
+            {
+                GameObject stand = new GameObject(standName);
+                stand.transform.SetParent(baysRoot.transform, false);
+                stand.transform.position = pos;
+                stand.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+                CreateBox("StandBase", stand.transform, new Vector3(0f, 0.08f, 0f), new Vector3(2.85f, 0.16f, 5.25f), mats["DarkMetal"]);
+                CreateBox("StandLED", stand.transform, new Vector3(0f, 0.03f, 0f), new Vector3(2.96f, 0.04f, 5.36f), accentLED);
+                return stand;
+            }
+
+            // STAND #2 (Left Heritage Bay): CLASSIC LADA VAZ-2107 (Custom Blender Model — Full 1:1 Scale!)
+            GameObject ladaStand = CreateExhibitionStand("Stand_LadaVAZ2107", new Vector3(-9.2f, 0f, -0.5f), 28f, mats["LED_Warm"]);
+            GameObject ladaPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/Lada_VAZ2107.fbx");
+            if (ladaPrefab != null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                Material ladaCherry = new Material(urpLit);
+                ladaCherry.SetColor("_BaseColor", new Color(0.50f, 0.05f, 0.08f));
+                ladaCherry.SetFloat("_Metallic", 0.42f);
+                ladaCherry.SetFloat("_Smoothness", 0.82f);
+                AssetDatabase.CreateAsset(ladaCherry, "Assets/Materials/Mat_LadaCherry.mat");
+
+                Material ladaAmber = new Material(urpLit);
+                ladaAmber.SetColor("_BaseColor", new Color(0.95f, 0.48f, 0.04f));
+                ladaAmber.EnableKeyword("_EMISSION");
+                ladaAmber.SetColor("_EmissionColor", new Color(1f, 0.5f, 0.04f) * 2.2f);
+                AssetDatabase.CreateAsset(ladaAmber, "Assets/Materials/Mat_LadaAmber.mat");
+
+                GameObject lada = (GameObject)PrefabUtility.InstantiatePrefab(ladaPrefab);
+                PrefabUtility.UnpackPrefabInstance(lada, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                lada.name = "Lada_VAZ2107_Classic";
+                lada.transform.SetParent(ladaStand.transform, false);
+                lada.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+                lada.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                foreach (Transform lt in lada.GetComponentsInChildren<Transform>(true))
+                {
+                    Renderer lr = lt.GetComponent<Renderer>();
+                    if (lr == null) continue;
+                    string ln = lt.name.ToLower();
+                    if (ln.Contains("body")) lr.sharedMaterial = ladaCherry;
+                    else if (ln.Contains("chrome") || ln.Contains("hubcap") || ln.Contains("rim")) lr.sharedMaterial = mats["AlloyRim"];
+                    else if (ln.Contains("glass")) lr.sharedMaterial = mats["Glass"];
+                    else if (ln.Contains("headlight")) lr.sharedMaterial = mats["HeadlightOn"];
+                    else if (ln.Contains("amber")) lr.sharedMaterial = ladaAmber;
+                    else if (ln.Contains("taillight")) lr.sharedMaterial = mats["Taillight"];
+                    else lr.sharedMaterial = mats["TireRubber"];
+                }
+            }
+
+            // STAND #3 (Right Track Edition Bay): FERRARI 458 SPIDER — MONACO SAPPHIRE STATIC EDITION
+            GameObject ferrariBlueStand = CreateExhibitionStand("Stand_Ferrari458_Sapphire", new Vector3(9.2f, 0f, -0.5f), -28f, mats["LED_Cyan"]);
+            if (ferrariPrefab != null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                Material sapphirePaint = new Material(urpLit);
+                sapphirePaint.SetColor("_BaseColor", new Color(0.05f, 0.22f, 0.68f));
+                sapphirePaint.SetFloat("_Metallic", 0.78f);
+                sapphirePaint.SetFloat("_Smoothness", 0.92f);
+                AssetDatabase.CreateAsset(sapphirePaint, "Assets/Materials/Mat_FerrariSapphire.mat");
+
+                GameObject f2 = (GameObject)PrefabUtility.InstantiatePrefab(ferrariPrefab);
+                PrefabUtility.UnpackPrefabInstance(f2, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                f2.name = "Ferrari458_SapphireEdition";
+                f2.transform.SetParent(ferrariBlueStand.transform, false);
+                f2.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+                f2.transform.localRotation = Quaternion.Euler(-90f, 180f, 0f);
+                foreach (Transform ft in f2.GetComponentsInChildren<Transform>(true))
+                {
+                    Renderer fr = ft.GetComponent<Renderer>();
+                    if (fr == null) continue;
+                    string fn = ft.name.ToLower();
+                    if (fn == "body") fr.sharedMaterial = sapphirePaint;
+                    else if (fn == "glass") fr.sharedMaterial = mats["Glass"];
+                    else if (fn == "lights" || fn == "leds") fr.sharedMaterial = mats["HeadlightOn"];
+                    else if (fn == "lights_red" || fn == "brakes") fr.sharedMaterial = mats["Taillight"];
+                    else if (fn.Contains("carbon")) fr.sharedMaterial = mats["CarbonAero"];
+                    else if (fn.Contains("yellow") || fn.Contains("centre")) fr.sharedMaterial = mats["FerrariYellow"];
+                    else if (fn.Contains("rim") || fn.Contains("chrome") || fn.Contains("metal") || fn.StartsWith("brake") || fn.StartsWith("wheel")) fr.sharedMaterial = mats["AlloyRim"];
+                    else fr.sharedMaterial = mats["TireRubber"];
+                }
+            }
+
+            // STAND #4 (Front-Left Concept Bay): APEX GT CUSTOM BLENDER CONCEPT (Full-Size Silver Edition)
+            GameObject conceptStand = CreateExhibitionStand("Stand_ApexGT_Concept", new Vector3(-9.2f, 0f, 7.6f), 42f, mats["LED_Crimson"]);
             GameObject customCarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/ApexGT_SportsCar.fbx");
             if (customCarPrefab != null)
             {
-                GameObject maq = (GameObject)PrefabUtility.InstantiatePrefab(customCarPrefab);
-                PrefabUtility.UnpackPrefabInstance(maq, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-                maq.name = "ApexGT_CustomBlenderModel";
-                maq.transform.SetParent(maquetteRoot.transform, false);
-                maq.transform.localPosition = new Vector3(0f, 0.93f, 0f);
-                maq.transform.localRotation = Quaternion.Euler(-90f, 125f, 0f);
-                maq.transform.localScale = Vector3.one * 0.34f;
-                foreach (Transform mt in maq.GetComponentsInChildren<Transform>(true))
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                Material silverPaint = new Material(urpLit);
+                silverPaint.SetColor("_BaseColor", new Color(0.72f, 0.76f, 0.82f));
+                silverPaint.SetFloat("_Metallic", 0.85f);
+                silverPaint.SetFloat("_Smoothness", 0.90f);
+                AssetDatabase.CreateAsset(silverPaint, "Assets/Materials/Mat_ApexSilver.mat");
+
+                GameObject concept = (GameObject)PrefabUtility.InstantiatePrefab(customCarPrefab);
+                PrefabUtility.UnpackPrefabInstance(concept, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                concept.name = "ApexGT_CustomBlenderConcept";
+                concept.transform.SetParent(conceptStand.transform, false);
+                concept.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+                concept.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                foreach (Transform mt in concept.GetComponentsInChildren<Transform>(true))
                 {
-                    if (mt.name == "DoorPivot_Left") showcase.leftDoorPivot = mt;
-                    if (mt.name == "DoorPivot_Right") showcase.rightDoorPivot = mt;
                     Renderer mr = mt.GetComponent<Renderer>();
                     if (mr == null) continue;
-                    if (mt.name == "Body_Chassis" || mt.name.EndsWith("_Body"))
-                    {
-                        mr.sharedMaterial = mats["CarPaint"];
-                        paintRenderers.Add(mr);
-                        mt.gameObject.AddComponent<BoxCollider>();
-                        var inter = mt.gameObject.AddComponent<CarShowroomInteractable>();
-                        inter.controller = showcase;
-                        inter.action = mt.name.Contains("Left") ? CarInteractAction.ToggleLeftDoor : (mt.name.Contains("Right") ? CarInteractAction.ToggleRightDoor : CarInteractAction.CyclePaintColor);
-                        inter.promptLabel = mt.name.Contains("Door") ? "Open / Close Custom Concept Door" : "Inspect Custom Blender Concept Model";
-                    }
+                    if (mt.name == "Body_Chassis" || mt.name.EndsWith("_Body")) mr.sharedMaterial = silverPaint;
                     else if (mt.name.Contains("Glass")) mr.sharedMaterial = mats["Glass"];
-                    else if (mt.name.Contains("Rim")) mr.sharedMaterial = mats["AlloyRim"];
-                    else mr.sharedMaterial = mats["CarbonAero"];
+                    else if (mt.name.Contains("Headlight")) mr.sharedMaterial = mats["HeadlightOn"];
+                    else if (mt.name.Contains("Taillight")) mr.sharedMaterial = mats["Taillight"];
+                    else if (mt.name.Contains("Rim") || mt.name.Contains("Exhaust")) mr.sharedMaterial = mats["AlloyRim"];
+                    else if (mt.name.Contains("Carbon")) mr.sharedMaterial = mats["CarbonAero"];
+                    else mr.sharedMaterial = mats["TireRubber"];
                 }
             }
 
@@ -976,7 +1058,7 @@ namespace Showroom.EditorTools
         private static void BuildReceptionAndSecurityCam(Dictionary<string, Material> mats)
         {
             GameObject deskRoot = new GameObject("ReceptionAndSecurityMonitor");
-            deskRoot.transform.position = new Vector3(7.4f, 0f, -7.8f);
+            deskRoot.transform.position = new Vector3(11.2f, 0f, -9.8f);
             deskRoot.transform.rotation = Quaternion.Euler(0f, -32f, 0f);
 
             // Modern Architectural Reception Counter
@@ -1089,22 +1171,22 @@ namespace Showroom.EditorTools
                 }
             }
 
-            // Luxury VIP Sofa + Coffee Table prominently visible in the showroom gallery
+            // Luxury VIP Sofa + Coffee Table in Back-Left Lounge of Grand Pavilion
             PlacePHModel("Assets/External/PolyHaven/sofa_03/sofa_03.fbx", "VIP_Sofa",
                 "Assets/External/PolyHaven/sofa_03/textures/sofa_03_diff_1k.jpg", 0.25f,
-                new[] { (new Vector3(-7.4f, 0f, -6.5f), 32f, 1.35f) });
+                new[] { (new Vector3(-11.2f, 0f, -9.8f), 32f, 1.35f) });
 
             PlacePHModel("Assets/External/PolyHaven/CoffeeTable_01/CoffeeTable_01.fbx", "VIP_CoffeeTable",
                 "Assets/External/PolyHaven/CoffeeTable_01/textures/CoffeeTable_01_diff_1k.jpg", 0.55f,
-                new[] { (new Vector3(-6.0f, 0f, -5.2f), 32f, 1.25f) });
+                new[] { (new Vector3(-9.6f, 0f, -8.4f), 32f, 1.25f) });
 
             // Automotive Photography Studio Flood Lights aimed at the Ferrari 458 Spider!
             PlacePHModel("Assets/External/PolyHaven/flood_lights/flood_lights.fbx", "Studio_FloodLight",
                 "Assets/External/PolyHaven/flood_lights/textures/flood_lights_diff_1k.jpg", 0.65f,
                 new[]
                 {
-                    (new Vector3(-4.8f, 0f, -3.6f),  48f, 1.15f),
-                    (new Vector3( 4.8f, 0f, -3.6f), -48f, 1.15f),
+                    (new Vector3(-4.8f, 0f, -4.4f),  48f, 1.15f),
+                    (new Vector3( 4.8f, 0f, -4.4f), -48f, 1.15f),
                 });
 
             // Architectural Planter Boxes flanking the entrance & gallery
@@ -1112,8 +1194,8 @@ namespace Showroom.EditorTools
                 "Assets/External/PolyHaven/planter_box_01/textures/planter_box_01_diff_1k.jpg", 0.35f,
                 new[]
                 {
-                    (new Vector3(-5.2f, 0f, 9.8f), 0f, 1.2f),
-                    (new Vector3( 5.2f, 0f, 9.8f), 0f, 1.2f),
+                    (new Vector3(-5.8f, 0f, 12.2f), 0f, 1.25f),
+                    (new Vector3( 5.8f, 0f, 12.2f), 0f, 1.25f),
                 });
 
             // Place 4 Lush Architectural Potted Plants framing the gallery
@@ -1122,10 +1204,10 @@ namespace Showroom.EditorTools
             {
                 Vector3[] plantSpots =
                 {
-                    new Vector3(-10.2f, 0f, -9.8f),
-                    new Vector3( 10.2f, 0f, -9.8f),
-                    new Vector3( -4.2f, 0f, 10.4f),
-                    new Vector3(  4.2f, 0f, 10.4f),
+                    new Vector3(-14.6f, 0f, -11.6f),
+                    new Vector3( 14.6f, 0f, -11.6f),
+                    new Vector3( -4.4f, 0f,  12.4f),
+                    new Vector3(  4.4f, 0f,  12.4f),
                 };
                 for (int i = 0; i < plantSpots.Length; i++)
                 {
@@ -1169,9 +1251,9 @@ namespace Showroom.EditorTools
             ssh.radius = 0.08f;
             sparksObj.GetComponent<ParticleSystemRenderer>().sharedMaterial = mats["LED_Cyan"];
 
-            // Interactive Physics Showcase Zone (Right Side of Showroom)
+            // Interactive Physics Showcase Zone (Front-Right of Grand Showroom)
             GameObject physRoot = new GameObject("InteractivePhysicsZone");
-            physRoot.transform.position = new Vector3(7.2f, 0f, 3.2f);
+            physRoot.transform.position = new Vector3(9.5f, 0f, 7.8f);
             CreateBox("PhysicsMat", physRoot.transform, new Vector3(0, 0.02f, 0), new Vector3(3.4f, 0.04f, 3.4f), mats["CarbonAero"]);
 
             // Grounded realistic metallic & carbon fiber display spheres on the showroom physics tray
@@ -1244,26 +1326,28 @@ namespace Showroom.EditorTools
             dir.shadowBias = 0.04f;
             dir.shadowNormalBias = 0.35f;
 
-            // 2. Four Overhead Showroom Spot Lights focused on the Apex GT Sports Car
-            Vector3[] spotPos =
+            // 2. Overhead Showroom Spot Lights focused on the Ferrari 458 + Exhibition Bay Cars (Lada VAZ-2107 & Sapphire Ferrari)
+            (Vector3 pos, Vector3 target)[] spotConfigs =
             {
-                new Vector3( 3.6f, 5.1f,  3.6f),
-                new Vector3(-3.6f, 5.1f,  3.6f),
-                new Vector3( 3.6f, 5.1f, -3.6f),
-                new Vector3(-3.6f, 5.1f, -3.6f)
+                (new Vector3( 3.8f, 6.2f,  3.8f), new Vector3( 0.0f, 0.6f,  0.0f)),
+                (new Vector3(-3.8f, 6.2f,  3.8f), new Vector3( 0.0f, 0.6f,  0.0f)),
+                (new Vector3( 3.8f, 6.2f, -3.8f), new Vector3( 0.0f, 0.6f,  0.0f)),
+                (new Vector3(-3.8f, 6.2f, -3.8f), new Vector3( 0.0f, 0.6f,  0.0f)),
+                (new Vector3(-9.2f, 6.4f,  0.5f), new Vector3(-9.2f, 0.7f, -0.5f)), // Lada VAZ-2107 spotlight
+                (new Vector3( 9.2f, 6.4f,  0.5f), new Vector3( 9.2f, 0.7f, -0.5f)), // Sapphire Ferrari spotlight
             };
-            for (int i = 0; i < spotPos.Length; i++)
+            for (int i = 0; i < spotConfigs.Length; i++)
             {
                 GameObject sp = new GameObject($"ShowroomSpot_{i + 1}");
                 sp.transform.SetParent(lightRoot.transform);
-                sp.transform.position = spotPos[i];
-                sp.transform.LookAt(new Vector3(0f, 0.55f, 0f));
+                sp.transform.position = spotConfigs[i].pos;
+                sp.transform.LookAt(spotConfigs[i].target);
                 Light l = sp.AddComponent<Light>();
                 l.type = LightType.Spot;
-                l.color = (i % 2 == 0) ? new Color(1f, 0.96f, 0.90f) : new Color(0.86f, 0.94f, 1f);
-                l.intensity = 28f;
-                l.range = 14f;
-                l.spotAngle = 58f;
+                l.color = (i % 2 == 0) ? new Color(1f, 0.96f, 0.90f) : new Color(0.88f, 0.95f, 1f);
+                l.intensity = 34f;
+                l.range = 16f;
+                l.spotAngle = 60f;
                 l.shadows = (i == 0) ? LightShadows.Soft : LightShadows.None;
                 l.shadowBias = 0.04f;
             }
