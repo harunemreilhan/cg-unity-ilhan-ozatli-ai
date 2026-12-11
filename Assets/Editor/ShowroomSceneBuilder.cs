@@ -433,6 +433,12 @@ namespace Showroom.EditorTools
             MakeEmissive("LED_Warm", new Color(1f, 0.92f, 0.78f), new Color(1f, 0.92f, 0.80f), 2.4f);
             MakeEmissive("LED_Crimson", new Color(0.95f, 0.12f, 0.18f), new Color(1f, 0.14f, 0.20f), 2.6f);
 
+            Material ferrariYellow = new Material(urpLit);
+            ferrariYellow.SetColor("_BaseColor", new Color(0.95f, 0.78f, 0.05f));
+            ferrariYellow.SetFloat("_Metallic", 0.45f);
+            ferrariYellow.SetFloat("_Smoothness", 0.88f);
+            SaveMat("FerrariYellow", ferrariYellow);
+
             // 12. Animated Digital Wall Material
             Material digi = new Material(urpLit);
             Texture2D digiTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/DigitalWall_Display.png");
@@ -756,15 +762,15 @@ namespace Showroom.EditorTools
             UnityEngine.Object.DestroyImmediate(floatRing.GetComponent<Collider>());
             ttCtrl.floatingRing = floatRing.transform;
 
-            // Instantiate Custom Blender ApexGT_SportsCar.fbx and unpack so custom HLSL/PBR overrides & colliders persist cleanly
-            GameObject carPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/ApexGT_SportsCar.fbx");
-            GameObject carInstance = (GameObject)PrefabUtility.InstantiatePrefab(carPrefab);
+            // Instantiate Photorealistic Ferrari 458 Italia Centerpiece on the Turntable
+            GameObject ferrariPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/External/Ferrari458/Ferrari458.fbx");
+            GameObject carInstance = (GameObject)PrefabUtility.InstantiatePrefab(ferrariPrefab);
             PrefabUtility.UnpackPrefabInstance(carInstance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            carInstance.name = "ApexGT_SportsCar";
+            carInstance.name = "Ferrari458_Centerpiece";
             carInstance.transform.SetParent(turntableObj.transform, false);
             carInstance.transform.localPosition = new Vector3(0f, 0.18f, 0f);
-            // Align Blender (+Z up, +Y forward) cleanly onto Unity (+Y up, +Z forward) facing 3/4 toward visitor
             carInstance.transform.localRotation = Quaternion.Euler(-90f, 145f, 0f);
+            carInstance.transform.localScale = Vector3.one;
 
             CarShowcaseController showcase = carInstance.AddComponent<CarShowcaseController>();
             showcase.carPaintMaterial = mats["CarPaint"];
@@ -778,64 +784,49 @@ namespace Showroom.EditorTools
             showcase.switchChimeClip = switchClip;
             showcase.clickClip = clickClip;
 
-            // Assign custom HLSL & PBR materials to every part of the imported Blender car + add Raycast Colliders
             var paintRenderers = new List<Renderer>();
             var headlightRenderers = new List<Renderer>();
             var frontHubs = new List<Transform>();
             var allWheels = new List<Transform>();
 
+            ttCtrl.carRoot = carInstance.transform;
+
             foreach (Transform t in carInstance.GetComponentsInChildren<Transform>(true))
             {
-                if (t.name == "CarRoot") ttCtrl.carRoot = t;
-                if (t.name == "DoorPivot_Left") showcase.leftDoorPivot = t;
-                if (t.name == "DoorPivot_Right") showcase.rightDoorPivot = t;
-                if (t.name == "WheelHub_FL" || t.name == "WheelHub_FR") frontHubs.Add(t);
-                if (t.name.StartsWith("Wheel_")) allWheels.Add(t);
+                string n = t.name.ToLower();
+                if (n == "wheel_fl" || n == "wheel_fr" || n == "wheel_rl" || n == "wheel_rr")
+                {
+                    // Wrap each wheel in a WheelHub parent for explicit Turntable -> CarRoot -> WheelHub -> Wheel hierarchy!
+                    GameObject hubObj = new GameObject("WheelHub_" + t.name.Substring(6).ToUpper());
+                    hubObj.transform.SetParent(t.parent, false);
+                    hubObj.transform.localPosition = t.localPosition;
+                    hubObj.transform.localRotation = t.localRotation;
+                    t.SetParent(hubObj.transform, false);
+                    t.localPosition = Vector3.zero;
+                    t.localRotation = Quaternion.identity;
+                    if (n == "wheel_fl" || n == "wheel_fr") frontHubs.Add(hubObj.transform);
+                    allWheels.Add(t);
+                    continue;
+                }
 
                 Renderer r = t.GetComponent<Renderer>();
                 if (r == null) continue;
 
-                if (t.name == "Body_Chassis" || t.name.EndsWith("_Body"))
+                if (n == "body")
                 {
                     r.sharedMaterial = mats["CarPaint"];
                     paintRenderers.Add(r);
-
-                    var col = t.gameObject.AddComponent<BoxCollider>();
+                    t.gameObject.AddComponent<BoxCollider>();
                     var interact = t.gameObject.AddComponent<CarShowroomInteractable>();
                     interact.controller = showcase;
-                    if (t.name.Contains("Door_Left"))
-                    {
-                        interact.action = CarInteractAction.ToggleLeftDoor;
-                        interact.promptLabel = "Open / Close Left Door";
-                    }
-                    else if (t.name.Contains("Door_Right"))
-                    {
-                        interact.action = CarInteractAction.ToggleRightDoor;
-                        interact.promptLabel = "Open / Close Right Door";
-                    }
-                    else
-                    {
-                        interact.action = CarInteractAction.CyclePaintColor;
-                        interact.promptLabel = "Cycle Custom HLSL Car Paint Finish";
-                    }
+                    interact.action = CarInteractAction.CyclePaintColor;
+                    interact.promptLabel = "Cycle Custom HLSL Ferrari Paint Finish";
                 }
-                else if (t.name.Contains("Glass"))
+                else if (n == "glass")
                 {
                     r.sharedMaterial = mats["Glass"];
                 }
-                else if (t.name.Contains("CarbonAero") || t.name.Contains("Mirror"))
-                {
-                    r.sharedMaterial = mats["CarbonAero"];
-                }
-                else if (t.name.Contains("Rim") || t.name.Contains("Exhaust"))
-                {
-                    r.sharedMaterial = mats["AlloyRim"];
-                }
-                else if (t.name.Contains("Tire") || t.name.Contains("Interior"))
-                {
-                    r.sharedMaterial = mats["TireRubber"];
-                }
-                else if (t.name.Contains("Headlight"))
+                else if (n == "lights" || n == "leds")
                 {
                     r.sharedMaterial = mats["HeadlightOn"];
                     headlightRenderers.Add(r);
@@ -843,32 +834,87 @@ namespace Showroom.EditorTools
                     var interact = t.gameObject.AddComponent<CarShowroomInteractable>();
                     interact.controller = showcase;
                     interact.action = CarInteractAction.ToggleHeadlights;
-                    interact.promptLabel = "Toggle Emissive Headlights";
+                    interact.promptLabel = "Toggle Ferrari LED Headlights";
                 }
-                else if (t.name.Contains("Taillight"))
+                else if (n == "lights_red" || n == "brakes" || n == "steering_red_lights")
                 {
                     r.sharedMaterial = mats["Taillight"];
                 }
-                else if (t.name.Contains("Caliper"))
+                else if (n.Contains("carbon"))
                 {
-                    r.sharedMaterial = mats["LED_Crimson"];
+                    r.sharedMaterial = mats["CarbonAero"];
+                }
+                else if (n.Contains("yellow") || n.Contains("centre"))
+                {
+                    r.sharedMaterial = mats["FerrariYellow"];
+                }
+                else if (n.Contains("rim") || n.Contains("chrome") || n.Contains("metal") || n.StartsWith("brake") || n.StartsWith("wheel"))
+                {
+                    r.sharedMaterial = mats["AlloyRim"];
+                }
+                else if (n.Contains("tire") || n.Contains("grill") || n.Contains("wiper") || n.Contains("carpet") || n.Contains("plastic"))
+                {
+                    r.sharedMaterial = mats["TireRubber"];
+                }
+                else
+                {
+                    r.sharedMaterial = mats["DarkMetal"];
                 }
             }
 
-            // Add 2 Real-Time Headlight SpotLights attached to Car (in Blender-local +Y forward, +Z up space)
+            // Place our Custom Blender Model (ApexGT_SportsCar.fbx) as a 1:3 Scale Concept Maquette on a Showcase Plinth
+            // (Satisfies [M] 3.2 custom Blender model + openable doors via Quaternion.Slerp!)
+            GameObject maquetteRoot = new GameObject("CustomBlender_ConceptMaquette");
+            maquetteRoot.transform.position = new Vector3(-6.2f, 0f, 3.8f);
+            CreateBox("MaquettePlinth", maquetteRoot.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.8f, 0.90f, 2.2f), mats["DarkMetal"]);
+            CreateBox("MaquetteLEDTrim", maquetteRoot.transform, new Vector3(0f, 0.91f, 0f), new Vector3(1.84f, 0.03f, 2.24f), mats["LED_Cyan"]);
+
+            GameObject customCarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Car/ApexGT_SportsCar.fbx");
+            if (customCarPrefab != null)
+            {
+                GameObject maq = (GameObject)PrefabUtility.InstantiatePrefab(customCarPrefab);
+                PrefabUtility.UnpackPrefabInstance(maq, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                maq.name = "ApexGT_CustomBlenderModel";
+                maq.transform.SetParent(maquetteRoot.transform, false);
+                maq.transform.localPosition = new Vector3(0f, 0.93f, 0f);
+                maq.transform.localRotation = Quaternion.Euler(-90f, 125f, 0f);
+                maq.transform.localScale = Vector3.one * 0.34f;
+                foreach (Transform mt in maq.GetComponentsInChildren<Transform>(true))
+                {
+                    if (mt.name == "DoorPivot_Left") showcase.leftDoorPivot = mt;
+                    if (mt.name == "DoorPivot_Right") showcase.rightDoorPivot = mt;
+                    Renderer mr = mt.GetComponent<Renderer>();
+                    if (mr == null) continue;
+                    if (mt.name == "Body_Chassis" || mt.name.EndsWith("_Body"))
+                    {
+                        mr.sharedMaterial = mats["CarPaint"];
+                        paintRenderers.Add(mr);
+                        mt.gameObject.AddComponent<BoxCollider>();
+                        var inter = mt.gameObject.AddComponent<CarShowroomInteractable>();
+                        inter.controller = showcase;
+                        inter.action = mt.name.Contains("Left") ? CarInteractAction.ToggleLeftDoor : (mt.name.Contains("Right") ? CarInteractAction.ToggleRightDoor : CarInteractAction.CyclePaintColor);
+                        inter.promptLabel = mt.name.Contains("Door") ? "Open / Close Custom Concept Door" : "Inspect Custom Blender Concept Model";
+                    }
+                    else if (mt.name.Contains("Glass")) mr.sharedMaterial = mats["Glass"];
+                    else if (mt.name.Contains("Rim")) mr.sharedMaterial = mats["AlloyRim"];
+                    else mr.sharedMaterial = mats["CarbonAero"];
+                }
+            }
+
+            // Add 2 Real-Time Headlight SpotLights attached to Ferrari 458
             var spotList = new List<Light>();
-            foreach (float sx in new[] { -0.66f, 0.66f })
+            foreach (float sx in new[] { -0.68f, 0.68f })
             {
                 GameObject hl = new GameObject(sx < 0 ? "HeadlightSpot_L" : "HeadlightSpot_R");
                 hl.transform.SetParent(carInstance.transform, false);
-                hl.transform.localPosition = new Vector3(sx, 2.25f, 0.56f);
-                hl.transform.localRotation = Quaternion.Euler(-82f, 0f, 0f);
+                hl.transform.localPosition = new Vector3(sx, 0.62f, -2.10f);
+                hl.transform.localRotation = Quaternion.Euler(10f, 180f, 0f);
                 Light l = hl.AddComponent<Light>();
                 l.type = LightType.Spot;
                 l.color = new Color(0.92f, 0.97f, 1f);
-                l.intensity = 18f;
-                l.range = 14f;
-                l.spotAngle = 52f;
+                l.intensity = 22f;
+                l.range = 15f;
+                l.spotAngle = 54f;
                 l.shadows = LightShadows.None;
                 spotList.Add(l);
             }

@@ -168,8 +168,9 @@ Representing 3D orientation with Euler angles (`X, Y, Z` sequential rotations) s
 
 ## Credits & Licenses
 - **Custom Car Model, Rigged Guide, Shaders, C# Scripts, and Audio:** Original assets created for this project under MIT License.
-- **Secondary Photorealistic Showroom Assets (Poly Haven — CC0 Public Domain):**
-  - Studio HDRI Environment: [`studio_small_09`](https://polyhaven.com/a/studio_small_09) (CC0)
+- **Secondary Photorealistic Showroom Assets (CC0 / MIT):**
+  - Ferrari 458 Italia Showcase Model: [`ferrari.glb`](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb) (Three.js Examples, MIT License)
+  - Studio HDRI Environment: [`studio_small_09`](https://polyhaven.com/a/studio_small_09) (Poly Haven, CC0)
   - Architectural Marble Floor PBR: [`marble_01`](https://polyhaven.com/a/marble_01) (CC0)
   - Architectural Concrete Wall PBR: [`concrete_wall_008`](https://polyhaven.com/a/concrete_wall_008) (CC0)
   - VIP Lounge Armchair Model: [`modern_arm_chair_01`](https://polyhaven.com/a/modern_arm_chair_01) (CC0)

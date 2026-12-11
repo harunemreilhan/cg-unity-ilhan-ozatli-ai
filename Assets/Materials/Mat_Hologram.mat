@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Alpha: 0.55
-    - _DissolveAmount: 0
+    - _DissolveAmount: 0.24
     - _EdgeWidth: 0.07
     - _FresnelPower: 2.2
     - _NoiseScale: 5.5
