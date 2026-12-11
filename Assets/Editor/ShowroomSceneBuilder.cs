@@ -118,7 +118,9 @@ namespace Showroom.EditorTools
 
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
-            PlayerSettings.WebGL.memorySize = 512;
+            PlayerSettings.WebGL.initialMemorySize = 128;
+            PlayerSettings.WebGL.maximumMemorySize = 1024;
+            PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
 
             BuildPlayerOptions opts = new BuildPlayerOptions
@@ -230,12 +232,13 @@ namespace Showroom.EditorTools
                         changed = true;
                     }
                 }
-                else if (path.Contains("Skybox_ShowroomPanorama") || path.EndsWith(".hdr"))
+                else if (path.Contains("Skybox_ShowroomPanorama") || path.Contains("studio_small_09"))
                 {
                     ti.mipmapEnabled = false;
                     ti.wrapMode = TextureWrapMode.Clamp;
                     ti.filterMode = FilterMode.Bilinear;
-                    ti.maxTextureSize = 2048;
+                    ti.maxTextureSize = 1024;
+                    ti.textureCompression = TextureImporterCompression.Compressed;
                     changed = true;
                 }
                 else
@@ -243,6 +246,11 @@ namespace Showroom.EditorTools
                     ti.mipmapEnabled = true;
                     ti.filterMode = FilterMode.Trilinear;
                     ti.anisoLevel = 8;
+                    if (path.Contains("External/PolyHaven"))
+                    {
+                        ti.maxTextureSize = 512;
+                        ti.textureCompression = TextureImporterCompression.Compressed;
+                    }
                     changed = true;
                 }
 
@@ -439,12 +447,12 @@ namespace Showroom.EditorTools
             procMat.SetFloat("_Smoothness", 0.65f);
             SaveMat("ProceduralPanel", procMat);
 
-            // 14. Photorealistic Poly Haven Studio HDRI Skybox (for authentic studio reflections on car paint!)
+            // 14. Photorealistic Poly Haven Studio Panorama Skybox (WebGL-safe LDR PNG!)
             Shader skyShader = Shader.Find("Skybox/Panoramic");
             Material skyMat = new Material(skyShader != null ? skyShader : urpUnlit);
-            Texture2D phHdr = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/studio_small_09_1k.hdr");
+            Texture2D phHdr = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/studio_small_09_1k.png");
             skyMat.SetTexture("_MainTex", phHdr != null ? phHdr : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Skybox_ShowroomPanorama.png"));
-            skyMat.SetFloat("_Exposure", 1.25f);
+            skyMat.SetFloat("_Exposure", 1.15f);
             SaveMat("Skybox", skyMat);
 
             // 15. Render Texture Security Monitor Material
