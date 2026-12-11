@@ -111,8 +111,9 @@ namespace Showroom.EditorTools
         public static void BuildWebGL()
         {
             string outDir = Path.GetFullPath("docs");
-            if (Directory.Exists(outDir)) Directory.Delete(outDir, true);
             Directory.CreateDirectory(outDir);
+            string buildSub = Path.Combine(outDir, "Build");
+            if (Directory.Exists(buildSub)) Directory.Delete(buildSub, true);
 
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;

@@ -65,6 +65,10 @@ namespace Showroom.UI
                 {
                     SetMenuOpen(!_menuOpen);
                 }
+                if (_menuOpen && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                {
+                    SetMenuOpen(false);
+                }
                 if (kb.f1Key.wasPressedThisFrame)
                 {
                     _debugOpen = !_debugOpen;
@@ -148,7 +152,8 @@ namespace Showroom.UI
             {
                 GameObject es = new GameObject("EventSystem");
                 es.AddComponent<EventSystem>();
-                es.AddComponent<InputSystemUIInputModule>();
+                var uiModule = es.AddComponent<InputSystemUIInputModule>();
+                uiModule.AssignDefaultActions();
             }
         }
 
