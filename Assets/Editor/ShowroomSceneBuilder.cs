@@ -121,7 +121,7 @@ namespace Showroom.EditorTools
             PlayerSettings.WebGL.initialMemorySize = 128;
             PlayerSettings.WebGL.maximumMemorySize = 1024;
             PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
-            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
 
             BuildPlayerOptions opts = new BuildPlayerOptions
             {
@@ -751,14 +751,13 @@ namespace Showroom.EditorTools
             glowRing.transform.localScale = new Vector3(5.78f, 0.025f, 5.78f);
             glowRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Cyan"];
 
-            // Floating Hovering & Scaling Spec Emblem (Time.deltaTime translation + rotation + scale)
-            GameObject floatRing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            // Sleek Hovering Chrome Turntable Accent Ring (Time.deltaTime translation + rotation + scale)
+            GameObject floatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             floatRing.name = "FloatingSpecEmblem";
             floatRing.transform.SetParent(turntableObj.transform, false);
-            floatRing.transform.localPosition = new Vector3(0f, 1.85f, 2.65f);
-            floatRing.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
-            floatRing.transform.localScale = new Vector3(0.24f, 0.24f, 0.24f);
-            floatRing.GetComponent<Renderer>().sharedMaterial = mats["LED_Cyan"];
+            floatRing.transform.localPosition = new Vector3(0f, 0.16f, 0f);
+            floatRing.transform.localScale = new Vector3(5.35f, 0.015f, 5.35f);
+            floatRing.GetComponent<Renderer>().sharedMaterial = mats["AlloyRim"];
             UnityEngine.Object.DestroyImmediate(floatRing.GetComponent<Collider>());
             ttCtrl.floatingRing = floatRing.transform;
 
@@ -945,9 +944,12 @@ namespace Showroom.EditorTools
         {
             GameObject ped = new GameObject(name);
             ped.transform.position = pos;
-            CreateBox("Base", ped.transform, new Vector3(0, 0.52f, 0), new Vector3(0.48f, 1.04f, 0.48f), bodyMat, false);
-            GameObject btnTop = CreateBox("TouchScreen", ped.transform, new Vector3(0, 1.08f, 0), new Vector3(0.42f, 0.08f, 0.36f), topMat, false);
-            btnTop.transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            // Sleek architectural stainless-steel & glass kiosk stand
+            CreateBox("BaseFoot", ped.transform, new Vector3(0, 0.03f, 0), new Vector3(0.55f, 0.06f, 0.45f), bodyMat, false);
+            CreateBox("SlimColumn", ped.transform, new Vector3(0, 0.54f, 0), new Vector3(0.10f, 0.98f, 0.08f), bodyMat, false);
+            GameObject bezel = CreateBox("TabletBezel", ped.transform, new Vector3(0, 1.04f, 0), new Vector3(0.46f, 0.04f, 0.34f), bodyMat, false);
+            bezel.transform.localRotation = Quaternion.Euler(28f, 0f, 0f);
+            GameObject btnTop = CreateBox("TouchScreen", bezel.transform, new Vector3(0, 0.6f, 0), new Vector3(0.90f, 0.35f, 0.88f), topMat, false);
             var inter = btnTop.AddComponent<CarShowroomInteractable>();
             inter.controller = ctrl;
             inter.action = action;
@@ -1063,9 +1065,56 @@ namespace Showroom.EditorTools
                 }
             }
 
-            // Sleek Glass & Dark Metal Coffee Table in Lounge
-            CreateBox("LoungeTable_Base", loungeRoot.transform, new Vector3(-6.4f, 0.22f, -6.4f), new Vector3(1.1f, 0.44f, 0.65f), mats["DarkMetal"]);
-            CreateBox("LoungeTable_GlassTop", loungeRoot.transform, new Vector3(-6.4f, 0.46f, -6.4f), new Vector3(1.35f, 0.04f, 0.85f), mats["Glass"]);
+            // Place Poly Haven VIP Luxury Sofa + Coffee Table + Studio Flood Lights + Planter Boxes!
+            void PlacePHModel(string fbxPath, string matName, string diffPath, float smooth, (Vector3 pos, float rotY, float scale)[] placements)
+            {
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+                if (prefab == null) return;
+                Material m = MakePHMat(matName, diffPath, "", smooth);
+                for (int i = 0; i < placements.Length; i++)
+                {
+                    GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    PrefabUtility.UnpackPrefabInstance(inst, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                    inst.name = $"{matName}_{i + 1}";
+                    inst.transform.SetParent(loungeRoot.transform, false);
+                    inst.transform.position = placements[i].pos;
+                    inst.transform.rotation = Quaternion.Euler(0f, placements[i].rotY, 0f);
+                    inst.transform.localScale = Vector3.one * placements[i].scale;
+                    foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var arr = new Material[r.sharedMaterials.Length];
+                        for (int k = 0; k < arr.Length; k++) arr[k] = m;
+                        r.sharedMaterials = arr;
+                    }
+                }
+            }
+
+            // Luxury VIP Sofa + Coffee Table prominently visible in the showroom gallery
+            PlacePHModel("Assets/External/PolyHaven/sofa_03/sofa_03.fbx", "VIP_Sofa",
+                "Assets/External/PolyHaven/sofa_03/textures/sofa_03_diff_1k.jpg", 0.25f,
+                new[] { (new Vector3(-7.4f, 0f, -6.5f), 32f, 1.35f) });
+
+            PlacePHModel("Assets/External/PolyHaven/CoffeeTable_01/CoffeeTable_01.fbx", "VIP_CoffeeTable",
+                "Assets/External/PolyHaven/CoffeeTable_01/textures/CoffeeTable_01_diff_1k.jpg", 0.55f,
+                new[] { (new Vector3(-6.0f, 0f, -5.2f), 32f, 1.25f) });
+
+            // Automotive Photography Studio Flood Lights aimed at the Ferrari 458 Spider!
+            PlacePHModel("Assets/External/PolyHaven/flood_lights/flood_lights.fbx", "Studio_FloodLight",
+                "Assets/External/PolyHaven/flood_lights/textures/flood_lights_diff_1k.jpg", 0.65f,
+                new[]
+                {
+                    (new Vector3(-4.8f, 0f, -3.6f),  48f, 1.15f),
+                    (new Vector3( 4.8f, 0f, -3.6f), -48f, 1.15f),
+                });
+
+            // Architectural Planter Boxes flanking the entrance & gallery
+            PlacePHModel("Assets/External/PolyHaven/planter_box_01/planter_box_01.fbx", "Showroom_PlanterBox",
+                "Assets/External/PolyHaven/planter_box_01/textures/planter_box_01_diff_1k.jpg", 0.35f,
+                new[]
+                {
+                    (new Vector3(-5.2f, 0f, 9.8f), 0f, 1.2f),
+                    (new Vector3( 5.2f, 0f, 9.8f), 0f, 1.2f),
+                });
 
             // Place 4 Lush Architectural Potted Plants framing the gallery
             GameObject plantPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/External/PolyHaven/potted_plant_01/potted_plant_01.fbx");
@@ -1125,12 +1174,13 @@ namespace Showroom.EditorTools
             physRoot.transform.position = new Vector3(7.2f, 0f, 3.2f);
             CreateBox("PhysicsMat", physRoot.transform, new Vector3(0, 0.02f, 0), new Vector3(3.4f, 0.04f, 3.4f), mats["CarbonAero"]);
 
+            // Grounded realistic metallic & carbon fiber display spheres on the showroom physics tray
             Vector3[] ballOffsets =
             {
-                new Vector3(-0.7f, 0.9f, -0.5f),
-                new Vector3( 0.6f, 1.3f, -0.4f),
-                new Vector3(-0.3f, 1.7f,  0.6f),
-                new Vector3( 0.7f, 2.1f,  0.5f)
+                new Vector3(-0.75f, 0.24f, -0.55f),
+                new Vector3( 0.65f, 0.24f, -0.45f),
+                new Vector3(-0.30f, 0.24f,  0.65f),
+                new Vector3( 0.72f, 0.24f,  0.55f)
             };
             for (int i = 0; i < ballOffsets.Length; i++)
             {
@@ -1138,8 +1188,8 @@ namespace Showroom.EditorTools
                 orb.name = $"PhysicsProp_Orb_{i + 1}";
                 orb.transform.SetParent(physRoot.transform, false);
                 orb.transform.localPosition = ballOffsets[i];
-                orb.transform.localScale = Vector3.one * 0.42f;
-                orb.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? mats["AlloyRim"] : mats["LED_Cyan"];
+                orb.transform.localScale = Vector3.one * 0.38f;
+                orb.GetComponent<Renderer>().sharedMaterial = (i % 2 == 0) ? mats["AlloyRim"] : mats["CarbonAero"];
 
                 Rigidbody rb = orb.AddComponent<Rigidbody>();
                 rb.mass = 1.4f;

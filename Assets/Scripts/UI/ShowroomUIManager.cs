@@ -81,6 +81,7 @@ namespace Showroom.UI
                     if (kb.fKey.wasPressedThisFrame && carController != null) carController.ExecuteAction(CarInteractAction.ToggleHeadlights);
                     if (kb.gKey.wasPressedThisFrame && carController != null) carController.CycleShadingMode();
                     if (kb.rKey.wasPressedThisFrame && carController != null) carController.ExecuteAction(CarInteractAction.ToggleTurntable);
+                    if (kb.pKey.wasPressedThisFrame && carController != null) carController.ExecuteAction(CarInteractAction.TriggerPlatform);
                     if (kb.mKey.wasPressedThisFrame && ambientAudio != null) ambientAudio.mute = !ambientAudio.mute;
                 }
             }
@@ -278,12 +279,8 @@ namespace Showroom.UI
                 new Color(0.24f, 0.32f, 0.22f), () => carController?.ExecuteAction(CarInteractAction.ToggleHeadlights));
             CreateButton("TurnBtn", bottomBar.transform, "[R] Turntable", new Vector2(bx + step * 6, 0), new Vector2(118, 34),
                 new Color(0.28f, 0.24f, 0.36f), () => carController?.ExecuteAction(CarInteractAction.ToggleTurntable));
-            CreateButton("DoorBtn", bottomBar.transform, "Doors Open", new Vector2(bx + step * 7, 0), new Vector2(118, 34),
-                new Color(0.32f, 0.22f, 0.16f), () =>
-                {
-                    carController?.ExecuteAction(CarInteractAction.ToggleLeftDoor);
-                    carController?.ExecuteAction(CarInteractAction.ToggleRightDoor);
-                });
+            CreateButton("LiftBtn", bottomBar.transform, "[P] Hydraulic Lift", new Vector2(bx + step * 7, 0), new Vector2(124, 34),
+                new Color(0.32f, 0.22f, 0.16f), () => carController?.ExecuteAction(CarInteractAction.TriggerPlatform));
         }
 
         private void BuildDebugPanel(Transform parent)
