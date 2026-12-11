@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Mat_VertexBanner
+  m_Name: Showroom/VertexWaveBanner
   m_Shader: {fileID: 4800000, guid: ee6b2c969108447dab1177f9f2ff7498, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0

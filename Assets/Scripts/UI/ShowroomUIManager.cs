@@ -203,13 +203,13 @@ namespace Showroom.UI
 
             string controlsInfo =
                 "CONTROLS & INTERACTIONS\n\n" +
-                "•  W A S D / Arrows + Shift :  Walk & Sprint around the showroom\n" +
-                "•  Right Mouse Drag :  Look around freely   |   Scroll :  FOV / Zoom\n" +
-                "•  Left Click / E :  Raycast interact (Doors, Headlights, Paint, Hologram, Props)\n" +
+                "•  W A S D + Shift :  Walk & Sprint around the showroom\n" +
+                "•  Left-Click Drag / Right-Click Drag / Q & E / V (Lock Mouse) :  Look around\n" +
+                "•  Short Left Click / Space :  Raycast interact (Doors, Headlights, Paint, Hologram, Props)\n" +
                 "•  1 / 2 / 3 :  Free Walk  /  Bezier Cinematic Rail  /  Orthographic Blueprint\n" +
-                "•  O :  Perspective ↔ Orthographic   |   C :  Cycle Paint   |   H :  Hologram Mode\n" +
-                "•  F :  Headlights   |   G :  Shading Mode (Per-Pixel / Gouraud / Flat)   |   R :  Turntable\n" +
-                "•  F1 :  Toggle Debug Panel (FPS / Shadows / Post-FX)   |   M :  Mute   |   ESC :  Menu";
+                "•  O :  Perspective ↔ Orthographic   |   Scroll :  FOV / Zoom   |   C :  Cycle Paint\n" +
+                "•  H :  Hologram Mode   |   F :  Headlights   |   G :  Shading (Per-Pixel/Gouraud/Flat)\n" +
+                "•  R :  Turntable   |   F1 :  Debug Panel (FPS/Shadows/Post-FX)   |   M :  Mute   |   ESC :  Menu";
 
             CreateText("ControlsGuide", card.transform, controlsInfo, 13, FontStyle.Normal,
                 new Color(0.88f, 0.91f, 0.96f), new Vector2(0, 20), new Vector2(610, 235), TextAnchor.MiddleLeft);

@@ -85,8 +85,9 @@ namespace Showroom.EditorTools
             // 4. Rigged Showroom Guide Character + Animator Blend Tree (Idle -> Walk -> Run)
             BuildShowroomGuide(guideController);
 
-            // 5. Reception Desk + Bonus [B] Render Texture Security Camera Monitor
+            // 5. Reception Desk + Bonus [B] Render Texture Security Camera Monitor + Poly Haven VIP Lounge Props
             BuildReceptionAndSecurityCam(mats);
+            BuildPolyHavenShowroomLounge(mats);
 
             // 6. Interactive Physics Zone (Rigidbodies + OnCollisionEnter + Impact Sparks) + Stage Fog Particles
             BuildPhysicsAndParticles(mats, sfxSrc, impactClip);
@@ -212,8 +213,8 @@ namespace Showroom.EditorTools
 
         private static void ConfigureTextureAndModelImporters()
         {
-            // Configure Normal Maps and PBR filtering/mipmaps
-            string[] allGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures" });
+            // Configure Normal Maps and PBR filtering/mipmaps across both Assets/Textures and Assets/External/PolyHaven
+            string[] allGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Textures", "Assets/External/PolyHaven" });
             foreach (string guid in allGuids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -221,7 +222,7 @@ namespace Showroom.EditorTools
                 if (ti == null) continue;
 
                 bool changed = false;
-                if (path.Contains("_Normal"))
+                if (path.Contains("_Normal") || path.Contains("_nor_gl"))
                 {
                     if (ti.textureType != TextureImporterType.NormalMap)
                     {
@@ -229,7 +230,7 @@ namespace Showroom.EditorTools
                         changed = true;
                     }
                 }
-                else if (path.Contains("Skybox_ShowroomPanorama"))
+                else if (path.Contains("Skybox_ShowroomPanorama") || path.EndsWith(".hdr"))
                 {
                     ti.mipmapEnabled = false;
                     ti.wrapMode = TextureWrapMode.Clamp;
@@ -326,16 +327,19 @@ namespace Showroom.EditorTools
             Material bannerMat = new Material(bannerShader != null ? bannerShader : urpLit);
             SaveMat("VertexBanner", bannerMat);
 
-            // 4. PBR Marble Floor (Albedo + Normal + MetallicSmoothness + AO + Deliberate Tiling)
+            // 4. Photorealistic PBR Marble Floor (Poly Haven CC0 Italian Marble + Glossy Clearcoat Tiling)
             Material marble = new Material(urpLit);
-            marble.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Albedo.png"));
-            marble.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Normal.png"));
+            Texture2D phMarbleDiff = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/marble_01_diff_1k.jpg");
+            Texture2D phMarbleNorm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/marble_01_nor_gl_1k.jpg");
+            marble.SetTexture("_BaseMap", phMarbleDiff != null ? phMarbleDiff : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Albedo.png"));
+            marble.SetTexture("_BumpMap", phMarbleNorm != null ? phMarbleNorm : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_Normal.png"));
             marble.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_MetallicSmoothness.png"));
             marble.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Marble/MarbleFloor_AO.png"));
             marble.EnableKeyword("_NORMALMAP");
             marble.EnableKeyword("_METALLICSPECGLOSSMAP");
-            marble.SetFloat("_Smoothness", 0.88f);
-            marble.SetFloat("_BumpScale", 0.65f);
+            marble.SetColor("_BaseColor", new Color(0.32f, 0.34f, 0.38f)); // Rich luxury smoked travertine-marble tone
+            marble.SetFloat("_Smoothness", 0.90f);
+            marble.SetFloat("_BumpScale", 0.45f);
             marble.SetTextureScale("_BaseMap", new Vector2(6f, 6f));
             SaveMat("MarbleFloor", marble);
 
@@ -350,15 +354,18 @@ namespace Showroom.EditorTools
             carbon.SetTextureScale("_BaseMap", new Vector2(8f, 8f));
             SaveMat("CarbonAero", carbon);
 
-            // 6. PBR Ribbed Architectural Wall Panels
+            // 6. Photorealistic PBR Architectural Concrete Wall Panels (Poly Haven CC0)
             Material wall = new Material(urpLit);
-            wall.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Albedo.png"));
-            wall.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Normal.png"));
-            wall.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_MetallicSmoothness.png"));
-            wall.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_AO.png"));
+            Texture2D phWallDiff = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/concrete_wall_008_diff_1k.jpg");
+            Texture2D phWallNorm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/concrete_wall_008_nor_gl_1k.jpg");
+            Texture2D phWallAO = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/concrete_wall_008_ao_1k.jpg");
+            wall.SetTexture("_BaseMap", phWallDiff != null ? phWallDiff : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Albedo.png"));
+            wall.SetTexture("_BumpMap", phWallNorm != null ? phWallNorm : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_Normal.png"));
+            wall.SetTexture("_OcclusionMap", phWallAO != null ? phWallAO : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/PBR_Wall/WallPanel_AO.png"));
             wall.EnableKeyword("_NORMALMAP");
-            wall.EnableKeyword("_METALLICSPECGLOSSMAP");
-            wall.SetTextureScale("_BaseMap", new Vector2(5f, 2f));
+            wall.SetColor("_BaseColor", new Color(0.45f, 0.46f, 0.48f));
+            wall.SetFloat("_Smoothness", 0.32f);
+            wall.SetTextureScale("_BaseMap", new Vector2(4f, 1.8f));
             SaveMat("WallPanel", wall);
 
             // 7. Dark Architectural Metal / Ceiling / Trim
@@ -432,11 +439,12 @@ namespace Showroom.EditorTools
             procMat.SetFloat("_Smoothness", 0.65f);
             SaveMat("ProceduralPanel", procMat);
 
-            // 14. Panoramic Skybox Material
+            // 14. Photorealistic Poly Haven Studio HDRI Skybox (for authentic studio reflections on car paint!)
             Shader skyShader = Shader.Find("Skybox/Panoramic");
             Material skyMat = new Material(skyShader != null ? skyShader : urpUnlit);
-            skyMat.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Skybox_ShowroomPanorama.png"));
-            skyMat.SetFloat("_Exposure", 1.15f);
+            Texture2D phHdr = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/External/PolyHaven/studio_small_09_1k.hdr");
+            skyMat.SetTexture("_MainTex", phHdr != null ? phHdr : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Skybox_ShowroomPanorama.png"));
+            skyMat.SetFloat("_Exposure", 1.25f);
             SaveMat("Skybox", skyMat);
 
             // 15. Render Texture Security Monitor Material
@@ -934,6 +942,109 @@ namespace Showroom.EditorTools
             secCam.fieldOfView = 48f;
             secCam.targetTexture = AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Textures/ShowroomSecurityRT.renderTexture");
             secCam.depth = -5;
+        }
+
+        private static void BuildPolyHavenShowroomLounge(Dictionary<string, Material> mats)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            GameObject loungeRoot = new GameObject("VIPShowroomLounge_PolyHaven");
+
+            // Create URP/Lit materials for Poly Haven Armchair (pillow + legs) and Potted Plant (pot + leaves)
+            Material MakePHMat(string name, string diffPath, string normPath, float smooth = 0.45f)
+            {
+                string matPath = $"Assets/Materials/Mat_PH_{name}.mat";
+                Material m = new Material(urpLit);
+                var diff = AssetDatabase.LoadAssetAtPath<Texture2D>(diffPath);
+                var norm = AssetDatabase.LoadAssetAtPath<Texture2D>(normPath);
+                if (diff != null) m.SetTexture("_BaseMap", diff);
+                if (norm != null) { m.SetTexture("_BumpMap", norm); m.EnableKeyword("_NORMALMAP"); }
+                m.SetFloat("_Smoothness", smooth);
+                AssetDatabase.CreateAsset(m, matPath);
+                return m;
+            }
+
+            Material chairPillowMat = MakePHMat("ChairPillow",
+                "Assets/External/PolyHaven/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_diff_1k.png",
+                "Assets/External/PolyHaven/modern_arm_chair_01/textures/modern_arm_chair_01_pillow_nor_gl_1k.png", 0.30f);
+            Material chairLegsMat = MakePHMat("ChairLegs",
+                "Assets/External/PolyHaven/modern_arm_chair_01/textures/modern_arm_chair_01_legs_diff_1k.png",
+                "Assets/External/PolyHaven/modern_arm_chair_01/textures/modern_arm_chair_01_legs_nor_gl_1k.png", 0.55f);
+
+            Material plantPotMat = MakePHMat("PlantPot",
+                "Assets/External/PolyHaven/potted_plant_01/textures/potted_plant_01_pot_diff_1k.png",
+                "Assets/External/PolyHaven/potted_plant_01/textures/potted_plant_01_pot_nor_gl_1k.png", 0.40f);
+            Material plantLeafMat = MakePHMat("PlantLeaves",
+                "Assets/External/PolyHaven/potted_plant_01/textures/potted_plant_01_leaves_diff_1k.png",
+                "Assets/External/PolyHaven/potted_plant_01/textures/potted_plant_01_leaves_nor_gl_1k.png", 0.35f);
+
+            // Place 2 Designer Armchairs + Dark Glass Coffee Table in VIP Lounge (-7.6, 0, -6.2)
+            GameObject chairPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/External/PolyHaven/modern_arm_chair_01/modern_arm_chair_01.fbx");
+            if (chairPrefab != null)
+            {
+                (Vector3 pos, float rotY)[] chairSpots =
+                {
+                    (new Vector3(-7.8f, 0f, -6.8f),  38f),
+                    (new Vector3(-6.0f, 0f, -8.2f),  12f),
+                    (new Vector3(-8.4f, 0f,  5.8f), 135f),
+                };
+                for (int i = 0; i < chairSpots.Length; i++)
+                {
+                    GameObject ch = (GameObject)PrefabUtility.InstantiatePrefab(chairPrefab);
+                    PrefabUtility.UnpackPrefabInstance(ch, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                    ch.name = $"VIP_Armchair_{i + 1}";
+                    ch.transform.SetParent(loungeRoot.transform, false);
+                    ch.transform.position = chairSpots[i].pos;
+                    ch.transform.rotation = Quaternion.Euler(0f, chairSpots[i].rotY, 0f);
+                    ch.transform.localScale = Vector3.one * 1.15f;
+                    foreach (var r in ch.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var matsArr = r.sharedMaterials;
+                        for (int m = 0; m < matsArr.Length; m++)
+                        {
+                            string mn = matsArr[m] != null ? matsArr[m].name.ToLower() : r.name.ToLower();
+                            matsArr[m] = mn.Contains("leg") || mn.Contains("wood") ? chairLegsMat : chairPillowMat;
+                        }
+                        r.sharedMaterials = matsArr;
+                    }
+                }
+            }
+
+            // Sleek Glass & Dark Metal Coffee Table in Lounge
+            CreateBox("LoungeTable_Base", loungeRoot.transform, new Vector3(-6.4f, 0.22f, -6.4f), new Vector3(1.1f, 0.44f, 0.65f), mats["DarkMetal"]);
+            CreateBox("LoungeTable_GlassTop", loungeRoot.transform, new Vector3(-6.4f, 0.46f, -6.4f), new Vector3(1.35f, 0.04f, 0.85f), mats["Glass"]);
+
+            // Place 4 Lush Architectural Potted Plants framing the gallery
+            GameObject plantPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/External/PolyHaven/potted_plant_01/potted_plant_01.fbx");
+            if (plantPrefab != null)
+            {
+                Vector3[] plantSpots =
+                {
+                    new Vector3(-10.2f, 0f, -9.8f),
+                    new Vector3( 10.2f, 0f, -9.8f),
+                    new Vector3( -4.2f, 0f, 10.4f),
+                    new Vector3(  4.2f, 0f, 10.4f),
+                };
+                for (int i = 0; i < plantSpots.Length; i++)
+                {
+                    GameObject pl = (GameObject)PrefabUtility.InstantiatePrefab(plantPrefab);
+                    PrefabUtility.UnpackPrefabInstance(pl, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                    pl.name = $"ShowroomPlant_{i + 1}";
+                    pl.transform.SetParent(loungeRoot.transform, false);
+                    pl.transform.position = plantSpots[i];
+                    pl.transform.rotation = Quaternion.Euler(0f, i * 75f, 0f);
+                    pl.transform.localScale = Vector3.one * 2.2f;
+                    foreach (var r in pl.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var matsArr = r.sharedMaterials;
+                        for (int m = 0; m < matsArr.Length; m++)
+                        {
+                            string mn = matsArr[m] != null ? matsArr[m].name.ToLower() : r.name.ToLower();
+                            matsArr[m] = mn.Contains("pot") || mn.Contains("soil") ? plantPotMat : plantLeafMat;
+                        }
+                        r.sharedMaterials = matsArr;
+                    }
+                }
+            }
         }
 
         private static void BuildPhysicsAndParticles(Dictionary<string, Material> mats, AudioSource sfxSrc, AudioClip impactClip)

@@ -49,6 +49,10 @@ namespace Showroom.CameraSystem
         private Vector3 _savedWalkPos;
         private float _savedYaw;
         private float _savedPitch;
+        private bool _isDraggingLook = false;
+        private Vector2 _dragStartPos;
+
+        public bool IsMouseDragging => _isDraggingLook;
 
         private void Awake()
         {
@@ -73,6 +77,12 @@ namespace Showroom.CameraSystem
             if (kb.digit3Key.wasPressedThisFrame) SetMode(CameraViewMode.OrthographicBlueprint);
             if (kb.oKey.wasPressedThisFrame) ToggleProjection();
             if (kb.lKey.wasPressedThisFrame) useManualVectorLookAt = !useManualVectorLookAt;
+            if (kb.vKey.wasPressedThisFrame && CurrentMode == CameraViewMode.FreeWalk)
+            {
+                bool locking = Cursor.lockState != CursorLockMode.Locked;
+                Cursor.lockState = locking ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !locking;
+            }
 
             // Runtime FOV / Ortho Size zoom via mouse scroll
             if (mouse != null)
@@ -109,25 +119,62 @@ namespace Showroom.CameraSystem
 
         private void UpdateFreeWalk(Keyboard kb, Mouse mouse)
         {
-            // Mouse look: active when cursor is locked OR right mouse button held (friendly for WebGL!)
-            bool lookActive = Cursor.lockState == CursorLockMode.Locked || (mouse != null && mouse.rightButton.isPressed);
+            // Mac & WebGL friendly mouse look:
+            // 1) Left-Click Drag anywhere on the 3D scene (short clicks < 6px still trigger Raycast!)
+            // 2) Right-Click Drag
+            // 3) Locked Pointer mode (press V)
+            // 4) Q / E or Left / Right Arrow keys for smooth keyboard yaw turning
+            bool overUI = UnityEngine.EventSystems.EventSystem.current != null &&
+                          UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+
+            if (mouse != null)
+            {
+                if (mouse.leftButton.wasPressedThisFrame && !overUI)
+                {
+                    _dragStartPos = mouse.position.ReadValue();
+                    _isDraggingLook = false;
+                }
+                if (mouse.leftButton.isPressed && !overUI)
+                {
+                    if ((mouse.position.ReadValue() - _dragStartPos).sqrMagnitude > 36f)
+                    {
+                        _isDraggingLook = true;
+                    }
+                }
+                else
+                {
+                    _isDraggingLook = false;
+                }
+            }
+
+            bool lookActive = Cursor.lockState == CursorLockMode.Locked ||
+                              (mouse != null && (mouse.rightButton.isPressed || (_isDraggingLook && mouse.leftButton.isPressed)));
             if (lookActive && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue();
-                _yaw += delta.x * mouseSensitivity;
-                _pitch = Mathf.Clamp(_pitch - delta.y * mouseSensitivity, -75f, 75f);
+                _yaw += delta.x * mouseSensitivity * 1.45f;
+                _pitch = Mathf.Clamp(_pitch - delta.y * mouseSensitivity * 1.45f, -75f, 75f);
+            }
+
+            // Keyboard yaw turn (Q/E or Left/Right arrows) for effortless Mac trackpad navigation
+            float kbTurn = 0f;
+            if (kb.qKey.isPressed || kb.leftArrowKey.isPressed) kbTurn -= 1f;
+            if (kb.eKey.isPressed || kb.rightArrowKey.isPressed) kbTurn += 1f;
+            if (Mathf.Abs(kbTurn) > 0.01f)
+            {
+                _yaw += kbTurn * 75f * Time.deltaTime;
             }
 
             // Smooth quaternion rotation from yaw/pitch
             Quaternion targetRot = Quaternion.Euler(_pitch, _yaw, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, Time.deltaTime * 18f);
 
-            // WASD / Arrow movement
+            // WASD + Up/Down Arrow movement
             Vector2 move = Vector2.zero;
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.y += 1f;
             if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.y -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+            if (kb.dKey.isPressed) move.x += 1f;
+            if (kb.aKey.isPressed) move.x -= 1f;
 
             if (move.sqrMagnitude > 1f) move.Normalize();
 

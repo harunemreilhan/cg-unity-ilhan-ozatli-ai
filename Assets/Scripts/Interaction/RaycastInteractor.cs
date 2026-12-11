@@ -60,8 +60,11 @@ namespace Showroom.Interaction
                 }
             }
 
-            bool triggerClick = mouse.leftButton.wasPressedThisFrame && !overUI;
-            bool triggerKey = kb != null && kb.eKey.wasPressedThisFrame;
+            // Trigger raycast interaction on short click release (so Left-Click Drag can rotate the camera smoothly on Mac!)
+            bool triggerClick = mouse.leftButton.wasReleasedThisFrame && !overUI &&
+                                (GetComponent<Showroom.CameraSystem.ShowroomCameraController>() == null ||
+                                 !GetComponent<Showroom.CameraSystem.ShowroomCameraController>().IsMouseDragging);
+            bool triggerKey = kb != null && kb.spaceKey.wasPressedThisFrame;
 
             if ((triggerClick || triggerKey) && _hovered != null)
             {

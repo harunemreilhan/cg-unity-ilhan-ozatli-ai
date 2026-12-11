@@ -52,9 +52,10 @@ Visitors can explore the gallery in Free Walk mode using Unity's New Input Syste
 |---|---|
 | `W` `A` `S` `D` / Arrow Keys | Walk around the showroom |
 | `Left Shift` | Sprint |
-| `Right Mouse Drag` | Look around freely |
-| `Mouse Scroll` | Runtime FOV zoom (Perspective) / Size zoom (Orthographic) |
-| `Left Click` or `E` | Raycast interact with Doors, Headlights, Paint, Hologram Pedestal, Platform Lift, Turntable, Physics Orbs |
+| `Left-Click Drag` / `Right-Click Drag` | Look around freely (Mac trackpad & WebGL friendly) |
+| `Q` / `E` or `Left` / `Right` Arrows | Smooth keyboard camera yaw turning |
+| `V` | Toggle Pointer Lock (FPS mouse look without holding button) |
+| `Short Left Click` or `Space` | Raycast interact with Doors, Headlights, Paint, Hologram Pedestal, Platform Lift, Turntable, Physics Orbs |
 | `1` / `2` / `3` | Switch Camera Mode: Free Walk / Bézier Cinematic Rail / Orthographic Blueprint |
 | `O` | Toggle **Perspective ↔ Orthographic** projection at runtime |
 | `L` | Toggle **Manual Dot/Cross Look-At** vs `Quaternion.LookRotation` |
@@ -166,5 +167,11 @@ Representing 3D orientation with Euler angles (`X, Y, Z` sequential rotations) s
 - **AI-Tool Disclosure:** This comparison repository (`cg-unity-ilhan-ozatli-ai`) was generated autonomously by **Google Antigravity (Gemini)** — including the Blender Python (`bpy`) procedural modeling/rigging scripts for `ApexGT_SportsCar.blend` and `ShowroomGuide.blend`, procedural NumPy PBR texture & WAV audio generation, hand-written HLSL shaders, C# gameplay/graphics scripts, Unity Editor scene assembly script, WebGL/macOS builds, and documentation. All code, shaders, and assets are original to this project with no external copyrighted third-party assets.
 
 ## Credits & Licenses
-- **All 3D Models, PBR Textures, Shaders, Scripts, and Audio:** Original assets generated for this project under MIT License.
+- **Custom Car Model, Rigged Guide, Shaders, C# Scripts, and Audio:** Original assets created for this project under MIT License.
+- **Secondary Photorealistic Showroom Assets (Poly Haven — CC0 Public Domain):**
+  - Studio HDRI Environment: [`studio_small_09`](https://polyhaven.com/a/studio_small_09) (CC0)
+  - Architectural Marble Floor PBR: [`marble_01`](https://polyhaven.com/a/marble_01) (CC0)
+  - Architectural Concrete Wall PBR: [`concrete_wall_008`](https://polyhaven.com/a/concrete_wall_008) (CC0)
+  - VIP Lounge Armchair Model: [`modern_arm_chair_01`](https://polyhaven.com/a/modern_arm_chair_01) (CC0)
+  - Architectural Potted Plant Model: [`potted_plant_01`](https://polyhaven.com/a/potted_plant_01) (CC0)
 - **Engine & Packages:** Unity 6 LTS, Universal Render Pipeline (URP), Unity Input System, Unity uGUI.

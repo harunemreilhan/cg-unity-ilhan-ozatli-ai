@@ -99,10 +99,10 @@ Shader "Showroom/CarPaint_LambertBlinnPhongFresnel"
                 float hemi = N.y * 0.5 + 0.5;
                 float3 ambient = _BaseColor.rgb * lerp(_AmbientColor.rgb * 0.55, _AmbientColor.rgb * 1.45, hemi);
 
-                // Subtle environment reflection from skybox/reflection probe
+                // Crisp studio clearcoat environment reflection from Poly Haven HDRI / Reflection Probe
                 float3 R = reflect(-V, N);
-                float3 envCol = GlossyEnvironmentReflection(R, 0.16, 1.0);
-                float3 clearcoatEnv = envCol * (0.18 + 0.55 * fresnel);
+                float3 envCol = GlossyEnvironmentReflection(R, 0.08, 1.0);
+                float3 clearcoatEnv = envCol * (0.28 + 0.65 * fresnel);
 
                 return ambient + diffuse + sheen + specular + rim + clearcoatEnv;
             }
